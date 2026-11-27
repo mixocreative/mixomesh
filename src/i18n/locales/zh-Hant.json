@@ -1553,9 +1553,9 @@
   "puck.connect": "連線",
   "puck.disconnect": "中斷連線",
   "puck.align": "校正方向",
-  "puck.alignAsk": "把控制器擺成你想要面對你的方向，然後輕點兩下控制器。",
-  "puck.alignReady": "很穩定。擺到你要的位置後，輕點兩下控制器。",
+  "puck.alignAsk": "把控制器擺成你想要面對你的方向，然後輕點兩下控制器，或按「確認」。",
+  "puck.alignReady": "很穩定。擺到你要的位置後，輕點兩下控制器，或按「確認」。",
   "puck.alignHoldStill": "請保持不動，讀取時偵測到移動。",
-  "puck.alignNow": "改用按鈕",
+  "puck.alignNow": "確認",
   "puck.cubeFront": "正面"
 }

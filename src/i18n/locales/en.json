@@ -1577,9 +1577,9 @@
   "puck.connect": "Connect",
   "puck.disconnect": "Disconnect",
   "puck.align": "Line up",
-  "puck.alignAsk": "Hold the puck the way you want it to face you, then double-tap it.",
-  "puck.alignReady": "Holding steady. Double-tap the puck when it is where you want it.",
+  "puck.alignAsk": "Hold the puck the way you want it to face you, then double-tap it - or press Confirm.",
+  "puck.alignReady": "Holding steady. Double-tap the puck, or press Confirm, when it is where you want it.",
   "puck.alignHoldStill": "Keep it still — it moved while being read.",
-  "puck.alignNow": "Use the button instead",
+  "puck.alignNow": "Confirm",
   "puck.cubeFront": "FRONT"
 }

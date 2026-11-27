@@ -1553,9 +1553,9 @@
   "puck.connect": "接続",
   "puck.disconnect": "切断",
   "puck.align": "向きを合わせる",
-  "puck.alignAsk": "コントローラーを自分に向けたい向きで持ち、本体を2回タップしてください。",
-  "puck.alignReady": "安定しています。向きが決まったら本体を2回タップしてください。",
+  "puck.alignAsk": "コントローラーを自分に向けたい向きで持ち、本体を2回タップするか、「確定」を押してください。",
+  "puck.alignReady": "安定しています。向きが決まったら、本体を2回タップするか「確定」を押してください。",
   "puck.alignHoldStill": "動いたため読み取れません。そのまま静止してください。",
-  "puck.alignNow": "ボタンで確定する",
+  "puck.alignNow": "確定",
   "puck.cubeFront": "正面"
 }
