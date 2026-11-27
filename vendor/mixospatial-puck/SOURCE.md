@@ -8,7 +8,7 @@ Three files copied verbatim from `mixocreative/mixospatial`, `web/src/`:
 | `puck.js` | the link's state machine, bounded reconnection, and the commands (`sleepNow`, and the alignment courtesy pair `alignHold` / `alignRelease`) |
 | `transport-web-bluetooth.js` | `navigator.bluetooth` and nothing else; the transport is injected |
 
-**Source commit:** `0a75306` (2026-11-21), which adds `alignHold` / `alignRelease` (mixospatial decision 0017).
+**Source commit:** `c492de4` (2026-11-27), which adds `alignHold` / `alignRelease` (mixospatial decision 0017).
 
 Copied with:
 

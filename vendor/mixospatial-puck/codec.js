@@ -47,7 +47,7 @@ export const EVENT_NAMES = Object.freeze({
 // stale client sending it would mean *re-zero* while a renumbered spec would read it as *sleep*.
 export const OPCODE_RETIRED_REZERO = 0x01;
 export const OPCODE_SLEEP_NOW = 0x02;
-// Decision 0017: ask for the link LED to stay lit while an alignment is waiting on the person.
+// Decision 0017: ask the puck to signal on its blue LED while an alignment is waiting on the person.
 export const OPCODE_ALIGN_HOLD = 0x03;
 export const OPCODE_ALIGN_RELEASE = 0x04;
 

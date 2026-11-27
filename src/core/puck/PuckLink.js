@@ -45,8 +45,8 @@ import {
 const ALIGN_MIN_READINGS = 5;
 
 /*
- * An alignment nobody answers cancels itself. The card is open and the puck holds its blue LED on while
- * it waits (mixospatial decision 0017), so a person who walks away would otherwise leave both stuck.
+ * An alignment nobody answers cancels itself. The card is open and the puck blinks its blue LED while
+ * it waits (mixospatial decisions 0017, 0019), so a person who walks away would otherwise leave both stuck.
  * The puck has the same two minutes on its side (PUCK_ALIGN_HOLD_MAX_MS), so neither end depends on
  * the other to let go.
  */
@@ -220,14 +220,6 @@ export function cancelAlign() {
   _changed();
 }
 
-/**
- * Keep the puck's blue LED lit while the align card is waiting on the person (mixospatial
- * decision 0017), and let it go when the card closes.
- *
- * **A courtesy, never a dependency.** Fire and forget: a puck built before the opcodes refuses
- * them, a dead link rejects the write, and none of that may stop an alignment. The puck lets go
- * by itself when the link drops, so the `idle` and `lost` branches below send nothing.
- */
 function _disarmAlignTimeout() {
   clearTimeout(_alignTimer);
   _alignTimer = null;
@@ -240,6 +232,14 @@ function _armAlignTimeout() {
   }, ALIGN_TIMEOUT_MS);
 }
 
+/**
+ * Make the puck blink its blue LED while the align card is waiting on the person (mixospatial
+ * decisions 0017, 0019), and stop it when the card closes.
+ *
+ * **A courtesy, never a dependency.** Fire and forget: a puck built before the opcodes refuses
+ * them, a dead link rejects the write, and none of that may stop an alignment. The puck stops
+ * by itself when the link drops or after two minutes, so the `idle` and `lost` branches below send nothing.
+ */
 function _holdLight(on) {
   try {
     const sent = on ? _source?.alignHold?.() : _source?.alignRelease?.();
