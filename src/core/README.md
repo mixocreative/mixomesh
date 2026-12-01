@@ -1,6 +1,6 @@
 # src/core/ — the map
 
-39 files at this level plus eight subfolders: the application's state, its commands, and the
+39 files at this level plus eighteen subfolders: the application's state, its commands, and the
 services the UI calls. **Nothing here renders.** If a module reaches for the DOM it belongs in
 `../ui/`, and if it only computes it probably belongs in a plain module with a test and no engine.
 
@@ -77,6 +77,11 @@ persistent worker per concern, not one per call.
 | `scene/` | camera rig, pivot session |
 | `puck/` | the orientation puck: the link, Line up, and the pure arithmetic that turns a reading into a camera orbit. The radio itself is vendored (`../../vendor/mixospatial-puck/`) |
 | `render/` | the Render-view output path |
+| `api/` | the automation API (ADR 0005): `ApiSchema` (method table + validators), `ApiDispatcher` (pure command set, dependencies injected), `AppDispatcherDeps` (the one file that wires real app modules in), `ApiBridge` (renderer end of the named pipe), `ApiErrors`, `ExternalLane` (one serial lane for work from outside the window) |
+| `hierarchy/` | group rules: `GroupCascade` (hide/lock cascade through groups), `HierarchyIntegrity` (validate a parent change, normalise saved group provenance) |
+| `input/` | `selectionCommands.js`: what the keyboard shortcuts do (frame, hide, lock, delete, duplicate, group). Cut out of `InputManager.js` because it touches none of that file's mutable state |
+| `publish/` | marketplace publishing glue: `Listings` (listing records saved in `.mixo`), `PublishClient` (builds the package and calls the Electron main process), `ListingPackageExport` (save a `.listbridge.zip` with no network) |
+| `scale/` | `ScaleMath.js` (the scale vocabulary and arithmetic) and `ScaleTypes.ts` (type-only shapes for it) |
 | `repair/` · `refinement/` · `placement/` · `shaders/` · `import/` | the narrower services the façades above cover |
 
 ## Small modules worth knowing

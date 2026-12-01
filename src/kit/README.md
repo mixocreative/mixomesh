@@ -50,6 +50,8 @@ check after a token change.
 
 ## Styling
 
+`styles/` holds the CSS: `tokens.css` and `base.css` (copied from `mixo-app-style`), `kit.css` (the controls), `kit.scoped.css` (the same rules generated under a scope selector), `scope.mjs` (the generator) and `scope.test.ts` (fails if the scoped copy drifts from `kit.css`).
+
 Tokens come from `mixo-app-style` (`tokens.css` / `base.css`), copied in, never re-derived. A
 hard-coded colour or spacing value in this folder is a defect: it is the one folder where a
 hard-coded value spreads to every panel at once.

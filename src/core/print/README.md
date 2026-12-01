@@ -1,6 +1,6 @@
 # src/core/print/ — the map
 
-25 files: everything that turns the scene into bytes someone sends to a printer. **This is the
+26 files: everything that turns the scene into bytes someone sends to a printer. **This is the
 app's primary path.** A regression here is unrecoverable in a way a UI bug is not — the operator
 already handed the file to a machine, and nothing in the app can take it back. Treat every change
 here as needing a test before it needs a review.
@@ -34,6 +34,10 @@ here as needing a test before it needs a review.
 
 `PrintFormats.js` is the table that says which writer does what: **PLY and WRL carry colour/UVs, so
 like OBJ they never CSG re-bake.** That sentence is the rule; the table is where it is enforced.
+
+## Export repair
+
+`ExportRepair.js` (cut out of `PrintPipeline.js`): the CSG re-bake and the watertight repair. Both run on the export **clone**, never on the scene.
 
 ## Texture and geometry support
 

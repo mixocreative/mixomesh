@@ -45,6 +45,10 @@ it to the scene.
 | `store.ts` | `readSupports` / `writeSupports` and who owns them |
 | `persist.test.ts` | saved and reopened supports. MX-03's rule: a dropped support is **dropped AND reported**, carrying the object's name |
 
+## Viewport layers
+
+`layers/` draws supports in the 3D viewport: `index.ts` (one root per scene), `supportMeshLayer.ts` (one mesh per object, grouped by part kind), `materials.ts` (shared per-kind materials), `pointerLayers.ts` (ghost tip, remove ring, brush ring), `zoneOverlay.ts` (no-support zones), `supportLayerTag.js` (the one predicate that hides these meshes from the rest of the app, D20) and `layers.test.ts`.
+
 ## Geometry helpers
 
 | File | Job |

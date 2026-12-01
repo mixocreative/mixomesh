@@ -65,6 +65,13 @@ own panels, built from it. New controls go in `kit`; new panels go here.
 | `ImportError.js` · `RepairFeedback.js` | the two failure surfaces that are worth a screen rather than a toast: a failed import, and what a repair actually changed |
 | `renderSafe.js` | `escapeHtml` / `escapeAttr` / `safeImageSrc`. **Any user-supplied string reaching innerHTML goes through here.** A filename is user-supplied |
 
+## Subfolders
+
+| Folder | What is in it |
+|---|---|
+| `properties/` | sections cut out of `PropertiesPanel.js`: `ShaderSection`, `SourceRow`, `SourceUnitSection`, `UVOverrideSection`, plus pure helpers `targets.js` (which ids an edit must reach) and `format.js` (number formatting) |
+| `refinement/` | `RefinementSection.js`: the manual refinement controls shown in the Properties panel |
+
 ## Conventions
 
 - Every string the operator reads comes from `../i18n/` via `t()`. A literal in a template is a
