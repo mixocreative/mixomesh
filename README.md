@@ -5,6 +5,68 @@ Browser-based 3D model assembly tool for full-color 3D printing. MIXOMESH is
 continuous-tone color for UV-inkjet printers, while filament targets use solid
 per-part 3MF color groups.
 
+## Quick start for humans
+
+No AI tools are needed to work on this repo. Everything below was run on Windows 11 with PowerShell 7.
+
+**What it is.** A browser and Electron desktop tool that assembles 3D models and exports them for
+full-colour 3D printing (textured 3MF and OBJ+MTL+PNG for UV-inkjet printers, colour-group 3MF
+for filament printers). One codebase serves the web build and the Windows desktop build.
+
+**You need:** Node.js 22 or newer (checked with 22.15.1 and npm 11.19.1) and Chrome or Edge. Python, PrusaSlicer and a few pip packages are needed only for `npm run test:consumers`.
+
+| Task | Command | Notes |
+|---|---|---|
+| Install | `npm install` | once, and again when `package.json` changes |
+| Run (web, live reload) | `npm run dev` | open http://127.0.0.1:5173/ |
+| Build | `npm run build` | wipes `dist/` first; the postbuild step writes third-party notices |
+| Run the production build | `npm run preview` | http://127.0.0.1:4173/ |
+| Run the desktop app | `npm run build` then `npm run electron` | |
+| Lint, types, strings | `npm run lint`, `npm run typecheck`, `npm run i18n:check` | about 10 s, 10 s, 1 s |
+| Unit tests | `npm test` | about 1 minute: node tests plus vitest, headless |
+| Browser tests | `npm run test:browser` and the other `test:*` scripts | start their own Vite server and a real Chrome/Edge; `npm run test:all` runs them in a row |
+| Check the vendored engine | `node scripts/vendor-geometry.mjs --check` | offline, a second |
+
+The full list of commands that must pass before a push is in [MAINTAINING.md](MAINTAINING.md).
+Not run while writing this block: `npm run build`, the browser tests, `test:consumers`, the installer.
+
+**Where to look first**
+
+| Path | What is there |
+|---|---|
+| `src/app/` | start-up: `boot.ts` attaches Babylon, `main.ts` builds the app |
+| `src/core/` | state, commands, undo, import, persistence and printing (has a map: `src/core/README.md`) |
+| `src/core/print/` | every export format; the app's most important path (`src/core/print/README.md`) |
+| `src/ui/` and `src/kit/` | the panels, and the controls they are made of (each has a README) |
+| `src/supports/` | support generation in the viewport |
+| `electron/` | the desktop shell: windows, file access, automation API, marketplace publishing |
+| `tests/` | all tests; read `tests/README.md` before adding one |
+| `Blueprint.md` | the long rebuild spec: contracts for every module (7,000 lines, read the section you touch) |
+| `docs/` | decisions (`docs/adr/`), plans, reviews; start with `docs/README.md` |
+
+**Other files in the repo root.** `FEATURES.md` is the behaviour spec, each scenario naming the
+test that backs it. `DESIGN.md` is the UI design reference. `BUILDLOG.md` is the append-only build
+history. `HANDOFF.md` is the long storage-adapter and overhaul resume log (history, not a guide).
+`guide.dm` is the import and export guide (the extension is a typo for `.md`). `kit.html` is the
+page that shows the `src/kit` controls. `index.html` is the app entry. `electron-builder.yml` and
+`build-installer.cmd` make the installer. `EULA.txt` and `EULA.zh-Hant.txt` ship with it.
+`package-lock.json` pins every dependency (CI uses `npm ci`). `vite.config.ts`, `vitest.config.ts`,
+`tsconfig.json` and `eslint.config.js` configure the build, the unit tests, the type check and the
+linter. `.gitignore` lists what is never committed (`dist/`, `.tmp/`, `installers/`, `tests/fixtures/real-scans/`).
+`.npmrc` keeps the npm cache in the repo (`.npm-cache/`). `.gitattributes` marks generated vendor
+folders and sets a merge driver for the code-graph file. `.graphifyignore` and `graphify-out/` belong to an
+optional code-graph tool; you do not need them. `installers/` (git-ignored) receives built installers.
+
+**Generated or third-party code, do not edit.** `vendor/mixo-geocore/` and
+`public/vendor/mixo-geocore/` are the geometry engine and its TypeScript packages, **generated** by
+`npm run vendor:geometry` from the `mixo-geocore` repo (`S:\ai\mixo-geocore`, github.com/mixocreative/mixo-geocore) and
+verified by `node scripts/vendor-geometry.mjs --check` (there is no `vendor:check` npm script).
+A fix goes into mixo-geocore and is re-vendored; each vendored file is hashed in
+`public/vendor/mixo-geocore/SOURCE.json`. `vendor/mixospatial-puck/` is three files copied from
+`mixocreative/mixospatial` (see its `SOURCE.md`). `vendor/cloudflared/` is the pinned tunnel binary
+(`npm run fetch:cloudflared`). `public/vendor/{meshfix,manifold-3d,draco}` are third-party engines
+with upstream and version in `public/vendor/NOTICE.md`.
+
 ## First-time setup
 
 You need **Node.js 22 or newer** once. Get it from https://nodejs.org (the "LTS"
@@ -132,7 +194,7 @@ file with the manifold/volume verdict; see the header of
 `tests/scan-probe.mjs` for the `PROBE_*` switches.
 
 `npm run test:all` chains the test commands listed in the `test:all` script of
-`package.json` (currently `test && test:boot-gate && test:browser && test:export && test:repair && test:group && test:ui-style && test:refinement && test:3mf-orientation && test:settings-toggle && test:outliner-hover && test:boolean && test:uv-transform && test:consumers`). The browser smokes
+`package.json` (that script is the list; it also runs the support and gizmo walks). The browser smokes
 stay OUT of `npm test`: they launch a real Chrome/Edge and a Vite server, so
 the headless node:test suite must remain runnable without either.
 
@@ -545,5 +607,6 @@ call either engine depends on.
 
 ## Status
 
-See `BLUEPRINT.md` for the canonical rebuild spec. Active agent instructions
-live in `AGENTS.md`; `CLAUDE.md` is a compatibility pointer for older tools.
+See `Blueprint.md` for the canonical rebuild spec and [MAINTAINING.md](MAINTAINING.md) for the
+pre-push gate, the large-file debt and the rules the code follows. `AGENTS.md` and `CLAUDE.md`
+are instructions for AI coding tools; nothing in them is needed to work here.
