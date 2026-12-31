@@ -45,10 +45,21 @@ export function useSession(store: SessionStore = supportSession): EditSession {
 /** The mode's tool keys (plain keys, free inside the mode's input context). */
 export const TOOL_KEYS = { add: 'A', select: 'S', paint: 'P', erase: 'E' } as const;
 
+/**
+ * Enter Edit with the tool that was in hand (Add in a new session). The shared reducer opens Edit on Select since
+ * engine 69, a mixoDental decision; here a click adds from the start, and leaving the zones keeps the tool.
+ */
+export function enterEdit(store: SessionStore): void {
+  const { tool, selectStyle } = store.get();
+  store.send({ type: 'enterEdit' });
+  store.send({ type: 'setTool', tool });
+  store.send({ type: 'setSelectStyle', style: selectStyle });
+}
+
 /** Edit with the Add tool, from wherever the session is (zones included). */
 export function chooseTool(store: SessionStore, tool: 'add' | 'select'): void {
   if (store.get().mode === 'zones') store.send({ type: 'exit' });
-  if (store.get().mode === 'off') store.send({ type: 'enterEdit' });
+  if (store.get().mode === 'off') enterEdit(store);
   store.send({ type: 'setTool', tool });
 }
 
@@ -91,7 +102,7 @@ export function bindSupportSession({ mode, input, store = supportSession, target
     const s = store.get();
     if (s.mode === 'zones') {
       store.send({ type: 'exit' });
-      store.send({ type: 'enterEdit' });
+      enterEdit(store);
       return true;
     }
     if (s.mode === 'edit' && (s.tool !== 'add' || s.addAction !== 'add')) {
@@ -108,7 +119,7 @@ export function bindSupportSession({ mode, input, store = supportSession, target
     if (active && !wasActive) {
       for (const [key, fn] of keys) input.register(key, 'supports', fn);
       store.send({ type: 'activeUnitChanged', id: target(mode.getObjectIds()) });
-      store.send({ type: 'enterEdit' });
+      enterEdit(store);
     } else if (!active && wasActive) {
       for (const [key] of keys) input.unregister(key, 'supports');
       store.reset();

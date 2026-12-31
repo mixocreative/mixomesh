@@ -64,21 +64,24 @@ function crossingModel(): TriangleMesh {
 const sig = (m: TriangleMesh): string => `${m.indices.length / 3}:${m.positions.reduce((a, v, i) => a + v * ((i % 7) + 1), 0).toFixed(3)}`;
 
 describe('P5.1 tree (golden cube-overhang tree variant)', () => {
-  it('tree on, the golden policy (no repair budget): the golden placement, trunks and branches', () => {
-    const { placement, built } = build(cubeOverhang(), set(base(), { scatterAutoTree: true, labelText: 'A' }), 'Cube', undefined, 0);
+  const treesOf = (patch: Partial<Record<SettingKey, unknown>>) => build(cubeOverhang(), set(base(), { scatterAutoTree: true, labelText: 'A', ...patch }), 'Cube', undefined, 0);
+  it('tree on, the golden policy (no clearance, no repair budget): the golden placement, trunks and branches', () => {
+    const { placement, built } = treesOf({ minClearance: 0, neckMaxShift: 0 });
     expect(placement.points.length).toBe(golden.placementPoints);
-    // mixo-geocore dc9e636 goldens/__snapshots__/cube-overhang.tree.json (engine 65): 47 contacts
-    // (distinct contact ids over its components -- NOT the neck count, which is 34 because a tree
-    // hangs several contacts off one trunk), 11656 triangles, per part brace 2, foot 34, label 2,
-    // neck 34, pillar 68, raft 17, tree-branch 13, tree-trunk 5. Re-taken from engine 12's 62 contacts / 14680 triangles: the
-    // placement rewrite of engines 47/48 is what moved it, and the tree now keeps TWO braces where
-    // it kept none, so the old "no braces" assertion is gone rather than loosened.
-    expect(tipCount(built)).toBe(47);
-    expect(Math.abs(built.indices.length / 3 - 11656)).toBeLessThan(11656 * 0.01); // the 1 um snap of toLocal moves a few facets
-    const perPart = built.components.reduce<Record<string, number>>((a, c) => ((a[c.part] = (a[c.part] ?? 0) + 1), a), {});
-    expect(perPart).toEqual({ brace: 2, foot: 34, label: 2, neck: 34, pillar: 68, raft: 17, 'tree-branch': 13, 'tree-trunk': 5 });
-    expect(built.parts).toContain('tree-trunk');
-    expect(built.parts).toContain('tree-branch');
+    // mixo-geocore goldens/__snapshots__/cube-overhang.tree.json (engine 76): 51 contacts (distinct
+    // contact ids over its components -- NOT the neck count, which is 34 because a tree hangs several
+    // contacts off one trunk) and 12592 triangles. Engine 65 to 75 gave 47 contacts, 13 branches and 5
+    // trunk parts: most trees were one loop under the model, with no trunk. Engine 76 stands every tree
+    // on the plate, so each contact has its branch and every tree its trunk (a tube and a joint).
+    expect(tipCount(built)).toBe(51);
+    expect(Math.abs(built.indices.length / 3 - 12592)).toBeLessThan(12592 * 0.01); // the 1 um snap of toLocal moves a few facets
+    expect(perPartOf(built)).toEqual({ brace: 6, foot: 34, label: 2, neck: 34, pillar: 68, raft: 17, 'tree-branch': 17, 'tree-trunk': 14 });
+    expect(built.fallbacks ?? []).toEqual([]);
+  });
+  it('at the default 2 mm clearance a pair whose trunk would stand too near the model keeps its own pillars', () => {
+    const { built } = treesOf({});
+    expect(tipCount(built)).toBe(51);
+    expect(perPartOf(built)).toMatchObject({ neck: 43, 'tree-branch': 8, 'tree-trunk': 8 });
     expect(built.fallbacks ?? []).toEqual([]);
   });
   /*
@@ -86,34 +89,28 @@ describe('P5.1 tree (golden cube-overhang tree variant)', () => {
    * RE-TAKEN on the next re-vendor rather than defended. The one number that is a contract is
    * `golden.placementPoints`, which comes from geocore's own snapshot.
    *
-   * Why it exists (Fable, 2026-11-12): browser-support-support-worker-shapes-smoke.mjs asserted
-   * `tips === golden.tips` and had been red since the live job started sending
-   * `repairBudget: REPAIR_BUDGET`. 68 is correct - placement returns 70 and the safety repair drops
-   * the two contacts at the overhang edge where MIDDLE's thicker supports cross the model, which is
-   * why the verdict moves from `blocked` to `clear`. The smoke now asserts conservation, which
-   * survives a re-vendor but does not bound how many contacts get dropped. This does, in CI, which
-   * is where the browser smokes are not.
+   * Why it exists (Fable, 2026-11-12): browser-support-support-worker-shapes-smoke.mjs asserts only
+   * conservation (built + dropped = placed), which survives a re-vendor but does not bound how many
+   * contacts get dropped. This does, without a browser.
+   *
+   * Engine 68 dropped the two contacts at the overhang edge, where MIDDLE's thicker supports crossed the
+   * model, and without the repair the verdict was `blocked`. Engine 75 gives supports more room around
+   * the model, so nothing crosses: both runs keep all 51 and are clear.
    */
-  it('MIDDLE at the live repair budget: the golden placement, 2 dropped at the overhang edge, verdict clear', () => {
-    const { placement, built } = build(cubeOverhang(), set(base(), presetValues.MIDDLE as Partial<Record<SettingKey, unknown>>));
+  it.each([['with the live repair budget', REPAIR_BUDGET], ['without repair', 0]])('MIDDLE %s: every placed contact is built, verdict clear', (_name, budget) => {
+    const { placement, built } = build(cubeOverhang(), set(base(), presetValues.MIDDLE as Partial<Record<SettingKey, unknown>>), 'Test part', undefined, budget);
     expect(placement.points.length).toBe(golden.placementPoints);
-    expect(built.dropped.length + tipCount(built)).toBe(placement.points.length);
-    expect(built.dropped.length).toBe(2);
-    expect([...built.dropped].sort()).toEqual(['auto-215_100_-485', 'auto-215_100_485']);
+    expect(built.dropped).toEqual([]);
+    expect(tipCount(built)).toBe(placement.points.length);
     expect(built.verdict?.status).toBe('clear');
   });
-  it('without the budget the same preset keeps every placed point and cannot reach a clear verdict', () => {
-    const { placement, built } = build(cubeOverhang(), set(base(), presetValues.MIDDLE as Partial<Record<SettingKey, unknown>>), 'Test part', () => true, 0);
-    expect(tipCount(built)).toBe(placement.points.length);
-    expect(built.dropped.length).toBe(0);
-    expect(built.verdict?.status).toBe('blocked');
-  });
-  it('with the live repair budget the tree that would cross the model falls back to braces and says so', () => {
+  it('with the live repair budget the trees stay and nothing falls back', () => {
     const { placement, built } = build(cubeOverhang(), set(base(), { scatterAutoTree: true }));
     expect(placement.points.length).toBe(golden.placementPoints);
     expect(tipCount(built)).toBe(golden.tips);
-    expect(built.fallbacks).toEqual(['tree']);
-    expect(built.parts).not.toContain('tree-trunk');
+    expect(built.fallbacks ?? []).toEqual([]);
+    expect(built.parts).toContain('tree-trunk');
+    expect(built.verdict?.status).toBe('clear');
   });
   it('tree off: braces and no tree parts', () => {
     const { built } = build(cubeOverhang(), base());

@@ -1,6 +1,7 @@
 /**
  * Pointer gestures of Support Mode (plan P3.5): Add / remove / select / Drag over on the active
- * object, and the zone brush. Decisions come from `@mixo-geocore/editing` (pickAction, planAddTip via
+ * object, and the zone brush. Decisions come from `@mixo-geocore/editing` (pickAction through
+ * ./clickAction, which adds right-click and Ctrl+click to remove; planAddTip via
  * AddSupportCommand, contactToRemove, createStroke / zoneFill, brushHits); this file only turns DOM
  * pointer events into those inputs through BabylonViewportPort and lands the outcome as ONE support
  * command per gesture (a Drag over stroke is a selection, which is view state, not history).
@@ -9,7 +10,6 @@
  * React or state (D14): pointer moves only store the latest point; one rAF per frame probes the
  * model and the supports with the engine session and places the layers.
  */
-import { pickAction } from '@mixo-geocore/editing/pick';
 import { contactToRemove } from '@mixo-geocore/editing/removal';
 import { createStroke, zoneFill } from '@mixo-geocore/editing/stroke';
 import { bodySegments, brushHits, type BodySegments, type BrushSession } from '@mixo-geocore/editing/screenBrush';
@@ -31,6 +31,7 @@ import { emptySupports, isBuilt, readStamps } from '../model';
 import { readSupports } from '../store';
 import { cachedPlacement } from '../supportCache';
 import { appSupportLayers, type SupportLayers } from '../layers/index';
+import { clickAction } from './clickAction';
 import { notify } from './notices';
 import { contactOfTriangle, liveContacts } from './jobInputs';
 import { fixSpotAdded } from './fixSpot';
@@ -152,7 +153,7 @@ class Interaction {
     if (!down || !id || s.mode !== 'edit' || s.heavy !== undefined) return;
     const at = this.local(e);
     const travel = Math.hypot(at[0] - down.x, at[1] - down.y);
-    const decide = (hit: Hit | undefined) => pickAction({
+    const decide = (hit: Hit | undefined) => clickAction({
       hit: hit?.kind === 'support' ? 'support' : 'model',
       button: down.button === 2 ? 'right' : 'left',
       ctrl: down.ctrl,

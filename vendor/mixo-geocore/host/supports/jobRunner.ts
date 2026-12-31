@@ -44,7 +44,7 @@ export function runSupportJob(job: SupportJob, onProgress?: ProgressCallback, re
   // Dental: the aligner's Step 3 switches decide Tree and Brace and Roof/Cage stay off, in Rust.
   const policy = dental ? dentalPolicy(dental, frame, job.contacts.manual) : genericPolicy(job.contacts, job.settings, job.repairBudget ?? 0);
   const out = generateSupports(contacts, job.settings, policy, {
-    mode: job.mode, model: job.mesh, frame, plateY: job.plate ?? 0, labelText: job.labelText, zones, limits: job.limits ?? GENERATE_LIMITS, rules: job.rules ?? GENERATE_RULES, revision, ...(site ? { site } : {}),
+    mode: job.mode, model: job.mesh, frame, plateY: job.plate ?? 0, labelText: job.labelText, zones, limits: job.limits ?? GENERATE_LIMITS, rules: job.rules ?? GENERATE_RULES, revision, ...(job.trees ? { trees: job.trees } : {}), ...(site ? { site } : {}),
     ...(onProgress ? { onProgress } : {}),
     ...(onPhase ? { onPhase } : {}),
   });

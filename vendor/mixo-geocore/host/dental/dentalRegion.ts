@@ -1,5 +1,5 @@
 import type { TriangleMesh } from '../core/analysis/types';
-import { withDentalMesh, type DentalRegionResultLike } from './dentalEngine';
+import { withDentalMesh, type DentalRegionResultLike, type DentalSession } from './dentalEngine';
 import type { DentalTuning } from './dentalTuning';
 import { decodeContacts, type DiagnosticContourContact } from './dentalContourContacts';
 
@@ -31,6 +31,37 @@ function contactsOf(result: DentalRegionResultLike) {
  */
 export function proposeDentalSupportRegion(mesh: TriangleMesh, tuning: DentalTuning, profile: string): DentalRegionProposal {
   return withDentalMesh(mesh, (session, model) => proposalOf(session.propose_dental_region(model, tuningArray(tuning), profile)));
+}
+
+/** Loops the operator drew, unit-local, three floats a point in loop order: one outer loop and the holes inside it. */
+export interface DrawnLoops {
+  outer: Float32Array;
+  holes: readonly Float32Array[];
+}
+
+/**
+ * The two-contour region the drawn loops cut (Rust `dental_region_from_loops`, request
+ * `docs/requests/area-from-outline.md`): the engine routes each loop onto mesh edges and cuts with detection's own face
+ * classification, so the result has the same shape as `proposeDentalSupportRegion`'s and every reader of a detected area
+ * reads it unchanged. `prefer` is vertex pairs the routes follow where both ends of a span lie on them - the detected
+ * contour, when the loops redraw it; empty for none. Takes a session the caller already holds, because the caller that
+ * needs this (Edit rim's Done) builds the drawn rim on the same loaded mesh in the same press.
+ *
+ * TRAP: on a RING aligner the opening must be passed as a hole. Measured on mixodental's two real ring scans
+ * (2026-12-08; 11 open-arch scans rebuilt 100% from their outer loop alone): the outer loop alone is refused `loops-bound-no-region` with
+ * the preference and without it - the loops no longer cut the surface in two. A refusal comes back as `inconclusive`
+ * with the engine's reason code, never a partial area.
+ */
+export function regionFromLoops(session: Pick<DentalSession, 'dental_region_from_loops'>, model: number, loops: DrawnLoops,
+  prefer: Uint32Array, tuning: DentalTuning, profile: string): DentalRegionProposal {
+  const holes = new Float32Array(loops.holes.reduce((sum, hole) => sum + hole.length, 0));
+  let at = 0;
+  for (const hole of loops.holes) {
+    holes.set(hole, at);
+    at += hole.length;
+  }
+  const holeCounts = Uint32Array.from(loops.holes, (hole) => hole.length / 3);
+  return proposalOf(session.dental_region_from_loops(model, loops.outer, holeCounts, holes, prefer, tuningArray(tuning), profile));
 }
 
 function proposalOf(result: DentalRegionResultLike): DentalRegionProposal {

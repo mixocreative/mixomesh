@@ -9,7 +9,7 @@ import { clear } from '../../core/HistoryManager.js';
 import { ToastProvider } from '../../kit/index.ts';
 import { emptySupports, type ObjectSupports } from '../../supports/model';
 import { cachePlacement, forgetSupportCaches } from '../../supports/supportCache';
-import { supportSession } from './sessionStore';
+import { enterEdit, supportSession } from './sessionStore';
 import { supportUi, handlers } from './supportUi';
 
 export const auto = (id: string, x: number): SupportPoint => ({ id, regionId: 0, position: [x, -5, 0], normal: [0, -1, 0], source: 'interior' });
@@ -38,5 +38,5 @@ export function renderPanel(ui: ReactElement) {
 /** Start the session as Support Mode does: Edit open on obj. */
 export function openEdit() {
   supportSession.send({ type: 'activeUnitChanged', id: 'obj' });
-  supportSession.send({ type: 'enterEdit' });
+  enterEdit(supportSession);
 }

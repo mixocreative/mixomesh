@@ -6857,6 +6857,23 @@ snap, multi-connector arrays, and textured cut preservation are deferred.
 
 ---
 
+## §Supports — Support Mode rules (2026-12-31)
+
+*Code map: `src/supports/README.md`. The engine is mixo-geocore, vendored as built (engine 76).*
+
+- **Removing without the Remove tool:** a right-click removes a support with any tool, and Ctrl (Cmd) + click
+  removes with the Add tool. On the model both erase the nearest support within Click reach. geo core dropped
+  these shortcuts for every app, so they live in `src/supports/live/clickAction.ts`.
+- **Edit opens on Add**, and leaving the zones returns to the tool that was in hand
+  (`src/panels/supports/sessionStore.ts`, `enterEdit`). Use it instead of sending `enterEdit` to the session,
+  which opens on Select.
+- **Inside-out models:** `partsToEngine` turns the engine's copy of a closed, inside-out model the right way
+  round (`src/supports/frame.ts`, `faceOutward`). The scene and the exports keep the model as it is. An open
+  mesh is left alone. Supports saved on such a model by an older version show as out of date once.
+- **Fallbacks shown to the user:** `tree`, `brace` (all switched off), `brace-pruned`, `tree-pruned` (only the
+  crossing ones changed). Each has a `supportPanel.fallback.*` text in every language. Auto tree on with no
+  tree built (no room above the plate) says so in a toast, `supportLive.noTrees`.
+
 ## §Placement — precision assembly verbs (kitbash)
 
 *Full design + rationale: `docs/adr/0003-placement-precision.md`. This is the contract.*

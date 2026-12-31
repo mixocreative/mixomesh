@@ -13,7 +13,7 @@ written anywhere else is the bug class this folder is shaped to prevent.
 
 | File | Job |
 |---|---|
-| `frame.ts` | the coordinate contract: `ENGINE_MM_PER_BU`, `WELD_CELL_MM`, `pointToEngine` and its inverses. Its test pins a unit cube counter-clockwise-outward in the engine's convention, which is what makes a sign error fail loudly instead of quietly |
+| `frame.ts` | the coordinate contract: `ENGINE_MM_PER_BU`, `WELD_CELL_MM`, `pointToEngine` and its inverses. Its test pins a unit cube counter-clockwise-outward in the engine's convention, which is what makes a sign error fail loudly instead of quietly. `faceOutward` turns a closed inside-out model round, because the engine drops every support on one |
 | `BabylonViewportPort.ts` | screen ↔ world for the support tools, tested against a `NullEngine` scene so the round trip has a test with no browser |
 
 ## The job path
@@ -44,6 +44,11 @@ it to the scene.
 | `commands.test.ts` | the contract every support command owes: **does and undoes as exactly one `HistoryManager` step.** If you add a command, this is the test that must cover it |
 | `store.ts` | `readSupports` / `writeSupports` and who owns them |
 | `persist.test.ts` | saved and reopened supports. MX-03's rule: a dropped support is **dropped AND reported**, carrying the object's name |
+
+## Gestures
+
+`live/supportInteraction.ts` turns pointer events into edits; `live/clickAction.ts` decides what a click means,
+including this app's own right-click and Ctrl+click to remove.
 
 ## Viewport layers
 

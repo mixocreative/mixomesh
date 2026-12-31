@@ -937,6 +937,19 @@ export class DentureReviewResult {
         wasm.__wbg_denturereviewresult_free(ptr, 0);
     }
     /**
+     * Step 2, per face: 1 where the oral cavity ray reaches the face first, BEFORE the hole band is
+     * unioned in - the Sight cast's own result (`Analysis::allowed_cavity`). `rimRespectsNoSupport`
+     * reads this one and not `allowed_mask`, so the two genuinely differ and the review could not
+     * show what that rule actually sees until now.
+     * @returns {Uint8Array}
+     */
+    allowed_cavity_mask() {
+        const ret = wasm.denturereviewresult_allowed_cavity_mask(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+    /**
      * Step 2, per face: 1 when a ray from the back origin reaches it first (ALLOWED; overrides no-support; tips stand only here), else 0.
      * @returns {Uint8Array}
      */
@@ -1045,6 +1058,22 @@ export class DentureReviewResult {
         var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
         return v1;
+    }
+    /**
+     * Why the drawn rim in force could not be used (the detected rim was), else empty.
+     * @returns {string}
+     */
+    drawn_rim_problem() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.denturereviewresult_drawn_rim_problem(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
     }
     /**
      * The part id of every face of the file (engine 50; the layer "Parts"); every review runs on the target part.
@@ -1387,6 +1416,14 @@ export class DentureReviewResult {
         return v1;
     }
     /**
+     * Where the rim came from: 0 detected, 2 drawn (`set_denture_drawn_rim`).
+     * @returns {number}
+     */
+    rim_source() {
+        const ret = wasm.denturereviewresult_rim_source(this.__wbg_ptr);
+        return ret;
+    }
+    /**
      * Faces of the self-supporting overhang regions (rule `overhangSelfSupport`, engine 38): they get no open-area tips; empty with the rule off.
      * @returns {Uint32Array}
      */
@@ -1534,6 +1571,33 @@ export class DentureReviewResult {
         wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
         return v1;
     }
+    /**
+     * The zone-graph nodes the run evaluated, as a JSON array of ids, in the order of `zone_node_values` (plan D2).
+     * @returns {string}
+     */
+    zone_node_ids() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.denturereviewresult_zone_node_ids(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * Each evaluated node's value per face, node after node (`Review::zone_node_values`): a set of faces 0 / 1, a
+     * Mark 0 Undefined / 1 Support / 2 No-support.
+     * @returns {Uint8Array}
+     */
+    zone_node_values() {
+        const ret = wasm.denturereviewresult_zone_node_values(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
 }
 if (Symbol.dispose) DentureReviewResult.prototype[Symbol.dispose] = DentureReviewResult.prototype.free;
 
@@ -1630,6 +1694,55 @@ export class DentureTiltPaths {
     }
 }
 if (Symbol.dispose) DentureTiltPaths.prototype[Symbol.dispose] = DentureTiltPaths.prototype.free;
+
+/**
+ * Every evaluated zone-graph node's value per face: `ids()` (JSON array) and `values()`, node after node.
+ */
+export class DentureZoneNodes {
+    static __wrap(ptr) {
+        const obj = Object.create(DentureZoneNodes.prototype);
+        obj.__wbg_ptr = ptr;
+        DentureZoneNodesFinalization.register(obj, obj.__wbg_ptr, obj);
+        return obj;
+    }
+    __destroy_into_raw() {
+        const ptr = this.__wbg_ptr;
+        this.__wbg_ptr = 0;
+        DentureZoneNodesFinalization.unregister(this);
+        return ptr;
+    }
+    free() {
+        const ptr = this.__destroy_into_raw();
+        wasm.__wbg_denturezonenodes_free(ptr, 0);
+    }
+    /**
+     * The node ids as a JSON array, in the order of `values`.
+     * @returns {string}
+     */
+    ids() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.denturezonenodes_ids(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
+     * Each node's value per face, node after node: a set of faces 0 / 1, a Mark 0 Undefined / 1 Support / 2 No-support.
+     * @returns {Uint8Array}
+     */
+    values() {
+        const ret = wasm.denturezonenodes_values(this.__wbg_ptr);
+        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        return v1;
+    }
+}
+if (Symbol.dispose) DentureZoneNodes.prototype[Symbol.dispose] = DentureZoneNodes.prototype.free;
 
 /**
  * The review GLB data of `diagnose`: coloured layers, one per role (docs/SHIP-PLAN.md ABI).
@@ -1817,6 +1930,15 @@ export class Generation {
         } finally {
             wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
         }
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    resin_mm3() {
+        const ret = wasm.generation_resin_mm3(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
     }
     /**
      * The request revision, echoed so the host can drop a result that is not the newest.
@@ -2082,6 +2204,15 @@ export class Generation {
         return v1;
     }
     /**
+     * @returns {string[]}
+     */
+    take_tree_ids() {
+        const ret = wasm.generation_take_tree_ids(this.__wbg_ptr);
+        var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
      * Unresolved report: the best gap (mm) at which a route from the plate was found, NaN when none was found or searched.
      * @returns {Float64Array}
      */
@@ -2157,6 +2288,33 @@ export class Generation {
      */
     take_unresolved_streams() {
         const ret = wasm.generation_take_unresolved_streams(this.__wbg_ptr);
+        var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
+     * @returns {string[]}
+     */
+    tree_from() {
+        const ret = wasm.generation_tree_from(this.__wbg_ptr);
+        var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
+     * @returns {Float64Array}
+     */
+    tree_heights() {
+        const ret = wasm.generation_tree_heights(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * @returns {string[]}
+     */
+    tree_into() {
+        const ret = wasm.generation_tree_into(this.__wbg_ptr);
         var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]);
         wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
         return v1;
@@ -2387,9 +2545,9 @@ export class GeometrySession {
     }
     /**
      * The unit's dental policy as a `PolicyResult` for `generate`, made from its saved area and
-     * recomputed on use. `kind` 0 older saved policy, 1 area painted from scratch, 2 two-contour
+     * recomputed on use. `kind` 0 older saved policy, 1 area painted from scratch, 2 two-contour, 3 two-contour cut along a drawn rim
      * (then `tuning` `[setback, width, density]` and the saved region arrays are required; a region
-     * that detection does not reproduce permits nothing automatic). `stamps` are the unit-local area
+     * that detection (2) or its own saved contours (3) do not reproduce permits nothing automatic). `stamps` are the unit-local area
      * edits (`STAMP_STRIDE` each), `structure` `[tree, brace]` as 0/1, `frame` the unit's placement
      * `[position xyz, rotation xyz]` the result is expressed in, `manual_positions` the unit's manual
      * tips (unit-local xyz triples): no suggested tip is offered next to one.
@@ -2433,6 +2591,36 @@ export class GeometrySession {
             throw takeFromExternrefTable0(ret[1]);
         }
         return PolicyHandle.__wrap(ret[0]);
+    }
+    /**
+     * A support region from drawn loops - an outer loop and its holes (mixodental rim plan step 4).
+     * @param {number} model
+     * @param {Float32Array} outer
+     * @param {Uint32Array} hole_counts
+     * @param {Float32Array} holes
+     * @param {Uint32Array} prefer
+     * @param {Float64Array} tuning
+     * @param {string} profile
+     * @returns {DentalRegionResult}
+     */
+    dental_region_from_loops(model, outer, hole_counts, holes, prefer, tuning, profile) {
+        const ptr0 = passArrayF32ToWasm0(outer, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passArray32ToWasm0(hole_counts, wasm.__wbindgen_malloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ptr2 = passArrayF32ToWasm0(holes, wasm.__wbindgen_malloc);
+        const len2 = WASM_VECTOR_LEN;
+        const ptr3 = passArray32ToWasm0(prefer, wasm.__wbindgen_malloc);
+        const len3 = WASM_VECTOR_LEN;
+        const ptr4 = passArrayF64ToWasm0(tuning, wasm.__wbindgen_malloc);
+        const len4 = WASM_VECTOR_LEN;
+        const ptr5 = passStringToWasm0(profile, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len5 = WASM_VECTOR_LEN;
+        const ret = wasm.geometrysession_dental_region_from_loops(this.__wbg_ptr, model, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3, ptr4, len4, ptr5, len5);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return DentalRegionResult.__wrap(ret[0]);
     }
     /**
      * The rim for a hand-drawn loop, for an aligner whose rim detection found none: the same
@@ -2495,6 +2683,34 @@ export class GeometrySession {
             throw takeFromExternrefTable0(ret[1]);
         }
         return DentureAreaResult.__wrap(ret[0]);
+    }
+    /**
+     * Every node of the Orient graph in force (`set_orient_graph`), evaluated on the model, as JSON text (engine 71):
+     * `{"nodes": {id: {type, ...}}}` - a frame's axes, a pose's up / lean / across, a flat region's plane, area,
+     * protrusion and FILE face ids - or `{"refused": code}`. The review canvas draws each node from it.
+     * @param {number} model
+     * @param {string} profile
+     * @returns {string}
+     */
+    denture_orient_nodes(model, profile) {
+        let deferred3_0;
+        let deferred3_1;
+        try {
+            const ptr0 = passStringToWasm0(profile, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.geometrysession_denture_orient_nodes(this.__wbg_ptr, model, ptr0, len0);
+            var ptr2 = ret[0];
+            var len2 = ret[1];
+            if (ret[3]) {
+                ptr2 = 0; len2 = 0;
+                throw takeFromExternrefTable0(ret[2]);
+            }
+            deferred3_0 = ptr2;
+            deferred3_1 = len2;
+            return getStringFromWasm0(ptr2, len2);
+        } finally {
+            wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+        }
     }
     /**
      * The denture policy of a unit as a `PolicyResult` for `generate`: every face permitted, the
@@ -2660,6 +2876,24 @@ export class GeometrySession {
         return DentalTiltScanResult.__wrap(ret[0]);
     }
     /**
+     * Every zone-graph node of the graph in force (`set_zone_graph`), evaluated on the model, with its value per face
+     * (WORKBENCH-TABS-PLAN D3, the Zones tab's live preview): no placement, no build, so an edit shows in seconds.
+     * Empty for a model too small to analyse.
+     * @param {number} model
+     * @param {string} profile
+     * @param {number} steep_deg
+     * @returns {DentureZoneNodes}
+     */
+    denture_zone_nodes(model, profile, steep_deg) {
+        const ptr0 = passStringToWasm0(profile, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.geometrysession_denture_zone_nodes(this.__wbg_ptr, model, ptr0, len0, steep_deg);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return DentureZoneNodes.__wrap(ret[0]);
+    }
+    /**
      * Review layers of a loaded aligner: the contact strip, the contours and, when given, the
      * diagnostic strips (`bands`: four masks of one byte per face, or empty), the sampled
      * contacts (position then normal, 6 numbers each), and a support mesh with a tip flag per
@@ -2710,7 +2944,7 @@ export class GeometrySession {
     }
     /**
      * Step 1 evidence layers of a loaded aligner (`dental::review_orientation`): the detected trim
-     * chains, the two U ends, the bottom plane's outline and the back arrow. Review only.
+     * chains, the two U ends, the trim plane's outline and the back arrow. Review only.
      * @param {number} model
      * @param {number} revision
      * @param {string} profile
@@ -2724,6 +2958,27 @@ export class GeometrySession {
             throw takeFromExternrefTable0(ret[1]);
         }
         return Diagnosis.__wrap(ret[0]);
+    }
+    /**
+     * The closed loop of feature edges (open, or sharper than `sharp_deg`) nearest `point` on a loaded model,
+     * as vertex indices in walking order (`surface::surface_path::edge_loop_near`; docs/requests/surface-path.md
+     * item 2). Throws BAD_INPUT, INVALID_HANDLE, or the refusal code: no-edge-near, edge-not-a-loop.
+     * @param {number} model
+     * @param {Float64Array} point
+     * @param {number} reach_mm
+     * @param {number} sharp_deg
+     * @returns {Uint32Array}
+     */
+    edge_loop_near(model, point, reach_mm, sharp_deg) {
+        const ptr0 = passArrayF64ToWasm0(point, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.geometrysession_edge_loop_near(this.__wbg_ptr, model, ptr0, len0, reach_mm, sharp_deg);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v2 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v2;
     }
     /**
      * A policy with nothing in it, for a live edit call that does not use the policy (`reroute_support` with `allow_model_landing` false).
@@ -3198,6 +3453,32 @@ export class GeometrySession {
             throw takeFromExternrefTable0(ret[1]);
         }
         return DentalRegionResult.__wrap(ret[0]);
+    }
+    /**
+     * A path on a loaded model's surface from `start` to `end` (xyz, the model's frame, mm): the mesh
+     * vertex indices in order, joined by mesh edges, so it never leaves the surface
+     * (`surface::surface_path`; docs/requests/surface-path.md). `preference` is `SURFACE_PATH_LEN` f64.
+     * Throws BAD_INPUT, INVALID_HANDLE, or the refusal code: no-vertex-near, not-connected, longer-than-cap.
+     * @param {number} model
+     * @param {Float64Array} start
+     * @param {Float64Array} end
+     * @param {Float64Array} preference
+     * @returns {Uint32Array}
+     */
+    surface_path(model, start, end, preference) {
+        const ptr0 = passArrayF64ToWasm0(start, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passArrayF64ToWasm0(end, wasm.__wbindgen_malloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ptr2 = passArrayF64ToWasm0(preference, wasm.__wbindgen_malloc);
+        const len2 = WASM_VECTOR_LEN;
+        const ret = wasm.geometrysession_surface_path(this.__wbg_ptr, model, ptr0, len0, ptr1, len1, ptr2, len2);
+        if (ret[3]) {
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        var v4 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v4;
     }
     /**
      * The mesh's positions through `matrix` (f64[16], column-major); `handedness` 0 keeps the
@@ -3862,6 +4143,23 @@ export class PolicyHandle {
         return v1;
     }
     /**
+     * Why the drawn denture rim in force could not be used - the detected rim was used instead. Empty when it was
+     * used or none is set. The host must show it: a silent fallback would support a rim the operator replaced.
+     * @returns {string}
+     */
+    drawn_rim_problem() {
+        let deferred1_0;
+        let deferred1_1;
+        try {
+            const ret = wasm.policyhandle_drawn_rim_problem(this.__wbg_ptr);
+            deferred1_0 = ret[0];
+            deferred1_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        }
+    }
+    /**
      * A dental policy's part id of every face of the file (the layer "Parts"); empty for any other policy.
      * @returns {Uint32Array}
      */
@@ -3974,11 +4272,42 @@ export class PolicyHandle {
         return ret >>> 0;
     }
     /**
+     * Where a denture policy's rim came from: 0 detected, 2 drawn (`set_denture_drawn_rim`); 0 for any other policy.
+     * @returns {number}
+     */
+    rim_source() {
+        const ret = wasm.policyhandle_rim_source(this.__wbg_ptr);
+        return ret;
+    }
+    /**
      * @returns {number}
      */
     ring_count() {
         const ret = wasm.policyhandle_ring_count(this.__wbg_ptr);
         return ret >>> 0;
+    }
+    /**
+     * The trees of the build shown before this one (engine 74), as `Generation.take_tree_*` gave them: `ids` every contact it
+     * had, `from`/`into`/`heights` its joins. A build that merges pillars makes them again before any new one, so an edit moves
+     * only what it touched. Empty `ids`: none kept. Replaces the earlier ones: a kept handle must be told on every build.
+     * @param {string[]} ids
+     * @param {string[]} from
+     * @param {string[]} into
+     * @param {Float64Array} heights
+     */
+    set_kept_trees(ids, from, into, heights) {
+        const ptr0 = passArrayJsValueToWasm0(ids, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ptr1 = passArrayJsValueToWasm0(from, wasm.__wbindgen_malloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ptr2 = passArrayJsValueToWasm0(into, wasm.__wbindgen_malloc);
+        const len2 = WASM_VECTOR_LEN;
+        const ptr3 = passArrayF64ToWasm0(heights, wasm.__wbindgen_malloc);
+        const len3 = WASM_VECTOR_LEN;
+        const ret = wasm.policyhandle_set_kept_trees(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2, ptr3, len3);
+        if (ret[1]) {
+            throw takeFromExternrefTable0(ret[0]);
+        }
     }
     /**
      * The dental model-landing allow list (tip ids): those tips may be supported from the model's own surface even when the rule
@@ -4475,6 +4804,16 @@ export function face_mask_overlay(positions, indices, allowed) {
 }
 
 /**
+ * Drops what support builds keep between calls on one model (routes and crossing answers,
+ * `supports/generate/kept.rs`), so the next build is cold. For a bench that times cold builds in one
+ * process (the second build of a model is otherwise warm and fast) and a host that wants the memory
+ * back. Additive: no engine version change (MAINTAINING.md rule 2).
+ */
+export function forget_kept_builds() {
+    wasm.forget_kept_builds();
+}
+
+/**
  * `generic_policy`: the contacts of a unit (unit-local space): automatic minus deleted and zoned,
  * plus manual. `face_count` is the source mesh's face count.
  * @param {number} face_count
@@ -4560,6 +4899,23 @@ export function invert_matrix(matrix) {
 export function live_mesh_handles() {
     const ret = wasm.live_mesh_handles();
     return ret >>> 0;
+}
+
+/**
+ * The digest of the Orient graph in force, or "default" (engine 71).
+ * @returns {string}
+ */
+export function orient_graph_digest() {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.orient_graph_digest();
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
 }
 
 /**
@@ -4666,6 +5022,63 @@ export function refine_for_overlay(positions, indices, max_edge, max_triangles) 
         throw takeFromExternrefTable0(ret[1]);
     }
     return WeldResult.__wrap(ret[0]);
+}
+
+/**
+ * Registers a whole ALIGNER profile from its JSON text (engine 70, the aligner half) and returns its
+ * id; every aligner call then accepts it. Refused with `PROFILE_INVALID` and `detail`, exactly as
+ * `register_denture_profile`.
+ * @param {string} text
+ * @returns {string}
+ */
+export function register_aligner_profile(text) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.register_aligner_profile(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * Registers a whole denture profile from its JSON text (engine 70; mixoDental docs/TYPE-PIPELINE.md
+ * unit E1) and returns its id; every denture call then accepts that id. Refused with
+ * `PROFILE_INVALID` and a `detail` naming the problem: a key missing or unknown, another schema, a
+ * print-angle search the scan cannot run, or a built-in's id. Re-registering an id replaces it.
+ * @param {string} text
+ * @returns {string}
+ */
+export function register_denture_profile(text) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(text, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.register_denture_profile(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
 }
 
 /**
@@ -4811,6 +5224,123 @@ export function rule_names() {
 }
 
 /**
+ * Turn THIS case's front and/or teeth side round from what the detector decided (engine 71; mixoDental
+ * WORKBENCH-TABS-PLAN C2): one slot, set by the host before every denture job on the case, (false, false) clears it.
+ * Returns the flip as a word ("none", "front", "teeth", "front+teeth"); it joins both denture cache keys.
+ * @param {boolean} front
+ * @param {boolean} teeth
+ * @returns {string}
+ */
+export function set_denture_case_flip(front, teeth) {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.set_denture_case_flip(front, teeth);
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
+}
+
+/**
+ * Set the rim the operator drew for the denture the NEXT calls analyse (mixoDental `docs/ORIENT-NODES.md` section
+ * 10, step 10: a drawn rim replaces the detected one), as `x y z` points in the mesh frame in drawn order; an empty
+ * list clears it. ONE slot, not one per model: the host sets or clears it before every denture job. Throws
+ * `DRAWN_RIM_INVALID` with a `detail` for a drawing that can never be a rim, keeping the previous one. Returns the
+ * digest now in force ("none" when cleared); it is part of the analysis cache key. A drawing the model cannot carry
+ * is not refused here (that needs the mesh): the analysis uses the detected rim and says why (`drawn_rim_problem`).
+ * @param {Float64Array} points
+ * @param {boolean} closed
+ * @returns {string}
+ */
+export function set_denture_drawn_rim(points, closed) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passArrayF64ToWasm0(points, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.set_denture_drawn_rim(ptr0, len0, closed);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * Set the Orient graph the next denture orientations evaluate (engine 71; mixoDental `docs/ORIENT-NODES.md` U4/U5),
+ * or "" for today's default (arch frame, up decision, upright pose). VALIDATED HERE: a graph that cannot run throws
+ * `ORIENT_GRAPH_INVALID` with `detail` naming the node, and the previous graph stays. Returns the digest in force
+ * ("default" when cleared); it joins both denture cache keys.
+ * @param {string} json
+ * @returns {string}
+ */
+export function set_orient_graph(json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.set_orient_graph(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
+ * Set the zone graph the next denture analyses evaluate - the graph the node editor composes
+ * (mixoDental `docs/NODE-PLAN.md`, core `dental::denture::zone_graph`) - or clear it with "" to run
+ * today's default. VALIDATED HERE, not mid-run: a graph that would not run throws
+ * `ZONE_GRAPH_INVALID` with `detail` naming the node, and the previous graph stays in force. Returns
+ * the digest now in force ("default" when cleared). The digest is part of the analysis cache key, so a
+ * changed graph is never handed the masks of the old one.
+ *
+ * A graph whose top-level `"kind"` is `"aligner"` goes to the aligner's LOCKED graph instead
+ * (`dental::aligner_graph`, build step 4.4): only its default is accepted, it returns "default", and it
+ * never touches the denture's graph. No `"kind"` means denture, so every older caller is unchanged.
+ * @param {string} json
+ * @returns {string}
+ */
+export function set_zone_graph(json) {
+    let deferred3_0;
+    let deferred3_1;
+    try {
+        const ptr0 = passStringToWasm0(json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.set_zone_graph(ptr0, len0);
+        var ptr2 = ret[0];
+        var len2 = ret[1];
+        if (ret[3]) {
+            ptr2 = 0; len2 = 0;
+            throw takeFromExternrefTable0(ret[2]);
+        }
+        deferred3_0 = ptr2;
+        deferred3_1 = len2;
+        return getStringFromWasm0(ptr2, len2);
+    } finally {
+        wasm.__wbindgen_free(deferred3_0, deferred3_1, 1);
+    }
+}
+
+/**
  * Positions of any mesh (not necessarily in a session) through a matrix; see `GeometrySession.transform`.
  * @param {Float32Array} positions
  * @param {Float64Array} matrix
@@ -4908,6 +5438,24 @@ export function weld_positions_in_place(positions, indices, matrix) {
         throw takeFromExternrefTable0(ret[1]);
     }
     return WeldResult.__wrap(ret[0]);
+}
+
+/**
+ * The digest of the zone graph in force, or "default". A run reports it, so it can never look as
+ * though it used an edited graph when it ran the default, or the other way round.
+ * @returns {string}
+ */
+export function zone_graph_digest() {
+    let deferred1_0;
+    let deferred1_1;
+    try {
+        const ret = wasm.zone_graph_digest();
+        deferred1_0 = ret[0];
+        deferred1_1 = ret[1];
+        return getStringFromWasm0(ret[0], ret[1]);
+    } finally {
+        wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+    }
 }
 
 /**
@@ -5031,6 +5579,9 @@ const DentureReviewResultFinalization = (typeof FinalizationRegistry === 'undefi
 const DentureTiltPathsFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_denturetiltpaths_free(ptr, 1));
+const DentureZoneNodesFinalization = (typeof FinalizationRegistry === 'undefined')
+    ? { register: () => {}, unregister: () => {} }
+    : new FinalizationRegistry(ptr => wasm.__wbg_denturezonenodes_free(ptr, 1));
 const DiagnosisFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_diagnosis_free(ptr, 1));

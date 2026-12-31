@@ -4,7 +4,7 @@ import { hidingRemovals, positionIds, rekeyHandWork, type RekeyedHandWork } from
 import { jobContacts } from './genericPolicy';
 import { type CheckJob, type ContactInputs, type DentalPlacementJob, type JobTransform, type PlacementJob, type SupportJob } from '../core/jobs';
 import { DEFAULT_DENTAL_LABEL } from '../dental/label';
-import type { GeneratedSupportMesh, SupportContact } from '../core/supports/mesh';
+import type { GeneratedSupportMesh, SupportContact, SupportTrees } from '../core/supports/mesh';
 import { defaultSupportSettings, toPlacementSettings, type LiveSupportSettings, type SettingKey } from '../core/supports/settings';
 import type { ContactSettings, JSONObject, PrintUnit, SceneCommand, SupportSettings } from '../state/projectTypes';
 import { inverseTransformDirection, inverseTransformPoint, transformedMinY, type ModelTransform } from '../state/transform';
@@ -184,6 +184,17 @@ export function generationPlate(unit: PrintUnit): number {
   return typeof plate === 'number' && Number.isFinite(plate) ? plate : 0;
 }
 
+/** The trees the unit's next build keeps (`SupportJob.trees`): saved with its supports by a support edit, gone when they are generated again. */
+export function keptTrees(unit: PrintUnit): SupportTrees | undefined {
+  const trees = unit.supports?.data.trees as unknown as Partial<SupportTrees> | undefined;
+  if (!trees || !Array.isArray(trees.ids) || !Array.isArray(trees.joins)) return undefined;
+  // A project file can hold anything: a join that is not one is left out, never handed to the engine.
+  return {
+    ids: trees.ids.filter((id) => typeof id === 'string'),
+    joins: trees.joins.filter((j) => typeof j?.from === 'string' && typeof j.into === 'string' && Number.isFinite(j.y)),
+  };
+}
+
 /** Rotation without translation: the frame placement and checks analyse a unit in (map their results back with it). */
 export function orientationOf(unit: PrintUnit): JobTransform {
   return { position: [0, 0, 0], rotation: [...unit.transform.rotation] };
@@ -192,8 +203,10 @@ export function orientationOf(unit: PrintUnit): JobTransform {
 /** The unit's support mesh job; the unit's own source mesh goes in as is (callers copy before a transfer). */
 export function supportJobOf(unit: PrintUnit, unitIndex: number, mode: 'preview' | 'export' = 'preview'): SupportJob {
   const settings = resolveSettings(unit.settings);
+  const trees = keptTrees(unit);
   return {
     mesh: unit.source,
+    ...(trees ? { trees } : {}),
     frame: unit.supports === undefined ? null : generationTransform(unit),
     ...(generationPlate(unit) !== 0 ? { plate: generationPlate(unit) } : {}),
     settings,
@@ -253,7 +266,8 @@ export function liftCommands(unit: PrintUnit, settings: LiveSupportSettings): Sc
   const frame = generationTransform(unit);
   const turned = frame.rotation.some((angle, axis) => angle !== transform.rotation[axis]);
   const kept = turned ? transform : frame;
-  const { plate: _plate, ...data } = unit.supports.data;
+  // A new height is a new setting: its trees are chosen afresh, like every setting's.
+  const { plate: _plate, trees: _trees, ...data } = unit.supports.data;
   // Same rotation: keep the generation frame and express the new height as the plate moving in it
   // (frame height minus the unit's new height). A rotated unit takes the new transform, plate 0.
   const plate = turned ? 0 : frame.position[1] - transform.position[1];

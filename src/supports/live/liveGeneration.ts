@@ -350,6 +350,8 @@ async function runJob(id: string, job: JobRequest): Promise<void> {
   if (others.count > 0) notify({ message: t('supportLive.insideOthers', { n: others.count, names: others.names.join(', ') }) });
   verdicts.set(id, { status: emptyBuild ? 'nothing-built' : built.verdict?.status ?? 'inconclusive', dropped: built.dropped.length, islands: built.islands?.status === 'ok' ? built.islands.islands.filter((i) => i.status === 'unresolved').length : 0, ...(buried ? { buried } : {}), ...(others.count ? { insideOthers: others.count } : {}), ...(om.noiseShells.length ? { noiseShells: om.noiseShells.length } : {}), ...(built.fallbacks?.length ? { fallbacks: built.fallbacks } : {}) });
   if (built.fallbacks?.includes('brace-pruned') || built.dentalStructureFallback?.includes('brace-pruned')) notify({ message: t('supportLive.bracePruned') });
+  // Auto tree on and no tree: a joint needs Branch descent plus Support spacing between the tips and the plate.
+  if (record.settings.scatterAutoTree && record.settings.previewMode === 'FULL' && !emptyBuild && !built.fallbacks?.includes('tree') && !built.components.some((c) => c.part === 'tree-branch')) notify({ message: t('supportLive.noTrees') });
 
   // The check that fills the list; the verdict and the build are already on screen.
   const tc = performance.now();

@@ -9,6 +9,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import type { SupportProblem } from '@mixo-geocore/host/core/analysis/supportCheck';
+import type { StructureFallback } from '@mixo-geocore/host/core/supports/mesh';
 
 /** A support check finding of one object, as the list shows it. */
 export type PanelProblem = SupportProblem & { unitId: string; inZone: boolean };
@@ -55,8 +56,8 @@ export interface VerdictInfo {
   noiseShells?: number;
   /** Islands no support carries to the plate. */
   islands: number;
-  /** Structure fallbacks the repair applied (plan P5.2): `brace-pruned` = only the braces that cross the model were left out. */
-  fallbacks?: readonly ('tree' | 'brace' | 'brace-pruned')[];
+  /** Structure fallbacks the repair applied (plan P5.2): `brace-pruned` = only the braces that cross the model were left out, `tree-pruned` = only the trees that cross it became pillars. */
+  fallbacks?: readonly StructureFallback[];
 }
 
 export interface SupportUiState {

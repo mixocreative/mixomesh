@@ -308,6 +308,13 @@ export class DentureReviewResult {
     free(): void;
     [Symbol.dispose](): void;
     /**
+     * Step 2, per face: 1 where the oral cavity ray reaches the face first, BEFORE the hole band is
+     * unioned in - the Sight cast's own result (`Analysis::allowed_cavity`). `rimRespectsNoSupport`
+     * reads this one and not `allowed_mask`, so the two genuinely differ and the review could not
+     * show what that rule actually sees until now.
+     */
+    allowed_cavity_mask(): Uint8Array;
+    /**
      * Step 2, per face: 1 when a ray from the back origin reaches it first (ALLOWED; overrides no-support; tips stand only here), else 0.
      */
     allowed_mask(): Uint8Array;
@@ -351,6 +358,10 @@ export class DentureReviewResult {
      * Tooth sockets at least `drainSocketDepthMm` deep (hard to clean): 6 numbers each: depth mm, area mm2, width mm, floor x y z.
      */
     drain_sockets(): Float64Array;
+    /**
+     * Why the drawn rim in force could not be used (the detected rim was), else empty.
+     */
+    drawn_rim_problem(): string;
     /**
      * The part id of every face of the file (engine 50; the layer "Parts"); every review runs on the target part.
      */
@@ -488,6 +499,10 @@ export class DentureReviewResult {
      */
     rim_sizes(): Uint32Array;
     /**
+     * Where the rim came from: 0 detected, 2 drawn (`set_denture_drawn_rim`).
+     */
+    rim_source(): number;
+    /**
      * Faces of the self-supporting overhang regions (rule `overhangSelfSupport`, engine 38): they get no open-area tips; empty with the rule off.
      */
     self_support_faces(): Uint32Array;
@@ -547,6 +562,15 @@ export class DentureReviewResult {
      * The up decision (layout in `denture/review.rs` `up_decision_values`): T1b diagnostic (box axis, decided, flipped, medians, margin, hits), up xyz, arch frame up before xyz, slice votes (for, against, abstain), confidence, top xyz, teeth flipped, back xyz, front/back margin, cross-check agrees, end widths; empty for a mesh with no box.
      */
     up_decision(): Float64Array;
+    /**
+     * The zone-graph nodes the run evaluated, as a JSON array of ids, in the order of `zone_node_values` (plan D2).
+     */
+    zone_node_ids(): string;
+    /**
+     * Each evaluated node's value per face, node after node (`Review::zone_node_values`): a set of faces 0 / 1, a
+     * Mark 0 Undefined / 1 Support / 2 No-support.
+     */
+    zone_node_values(): Uint8Array;
 }
 
 /**
@@ -581,6 +605,23 @@ export class DentureTiltPaths {
      * The tips (mesh frame): `x y z nx ny nz stream` each (stream 0 low, 1 area, 4 rim, 5 hole, 6 island).
      */
     tips(): Float64Array;
+}
+
+/**
+ * Every evaluated zone-graph node's value per face: `ids()` (JSON array) and `values()`, node after node.
+ */
+export class DentureZoneNodes {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The node ids as a JSON array, in the order of `values`.
+     */
+    ids(): string;
+    /**
+     * Each node's value per face, node after node: a set of faces 0 / 1, a Mark 0 Undefined / 1 Support / 2 No-support.
+     */
+    values(): Uint8Array;
 }
 
 /**
@@ -635,6 +676,7 @@ export class Generation {
      */
     island_reason(): string;
     reason(): string;
+    resin_mm3(): Float64Array;
     /**
      * The request revision, echoed so the host can drop a result that is not the newest.
      */
@@ -714,6 +756,7 @@ export class Generation {
      */
     take_rings(): Float64Array;
     take_tags(): Uint32Array;
+    take_tree_ids(): string[];
     /**
      * Unresolved report: the best gap (mm) at which a route from the plate was found, NaN when none was found or searched.
      */
@@ -746,6 +789,9 @@ export class Generation {
      * Unresolved report: the stream of each (low, area, bar, light, rim, hole, island; empty for a tip of another policy).
      */
     take_unresolved_streams(): string[];
+    tree_from(): string[];
+    tree_heights(): Float64Array;
+    tree_into(): string[];
     trials(): number;
 }
 
@@ -797,14 +843,18 @@ export class GeometrySession {
     dental_legacy_fill(model: number, profile: string, rim: Float64Array, visibility_mask: Uint8Array, manual_area: boolean, stamps: Float64Array, rotation: Float64Array, spacing: number, overhang_angle_degrees: number, initial_positions: Float64Array, initial_normals: Float64Array): LegacyFill;
     /**
      * The unit's dental policy as a `PolicyResult` for `generate`, made from its saved area and
-     * recomputed on use. `kind` 0 older saved policy, 1 area painted from scratch, 2 two-contour
+     * recomputed on use. `kind` 0 older saved policy, 1 area painted from scratch, 2 two-contour, 3 two-contour cut along a drawn rim
      * (then `tuning` `[setback, width, density]` and the saved region arrays are required; a region
-     * that detection does not reproduce permits nothing automatic). `stamps` are the unit-local area
+     * that detection (2) or its own saved contours (3) do not reproduce permits nothing automatic). `stamps` are the unit-local area
      * edits (`STAMP_STRIDE` each), `structure` `[tree, brace]` as 0/1, `frame` the unit's placement
      * `[position xyz, rotation xyz]` the result is expressed in, `manual_positions` the unit's manual
      * tips (unit-local xyz triples): no suggested tip is offered next to one.
      */
     dental_policy(model: number, profile: string, kind: number, tuning: Float64Array, stamps: Float64Array, saved_allowed_faces: Uint8Array, saved_contact_faces: Uint8Array, saved_outer_edges: Uint32Array, saved_opening_edges: Uint32Array, structure: Uint8Array, frame: Float64Array, manual_positions: Float64Array): PolicyHandle;
+    /**
+     * A support region from drawn loops - an outer loop and its holes (mixodental rim plan step 4).
+     */
+    dental_region_from_loops(model: number, outer: Float32Array, hole_counts: Uint32Array, holes: Float32Array, prefer: Uint32Array, tuning: Float64Array, profile: string): DentalRegionResult;
     /**
      * The rim for a hand-drawn loop, for an aligner whose rim detection found none: the same
      * scalars, loop points and 96 x 96 visibility mask an orient result carries, built by the same
@@ -821,6 +871,12 @@ export class GeometrySession {
      * Classes every face by whether it lies within `radius_mm` of the owner points, of the generated points, of both or neither.
      */
     denture_compare_areas(model: number, owner: Float64Array, generated: Float64Array, radius_mm: number): DentureAreaResult;
+    /**
+     * Every node of the Orient graph in force (`set_orient_graph`), evaluated on the model, as JSON text (engine 71):
+     * `{"nodes": {id: {type, ...}}}` - a frame's axes, a pose's up / lean / across, a flat region's plane, area,
+     * protrusion and FILE face ids - or `{"refused": code}`. The review canvas draws each node from it.
+     */
+    denture_orient_nodes(model: number, profile: string): string;
     /**
      * The denture policy of a unit as a `PolicyResult` for `generate`: every face permitted, the
      * pose's tips as candidates (lowest points, bottom band, bars, light fill), pillars may land on
@@ -865,6 +921,12 @@ export class GeometrySession {
      */
     denture_tilt_scan_ruled(model: number, profile: string, neck_length_mm: number, pillar_diameter_mm: number, lift_mm: number, braced: boolean, rules: Float64Array, on_tilt?: Function | null): DentalTiltScanResult;
     /**
+     * Every zone-graph node of the graph in force (`set_zone_graph`), evaluated on the model, with its value per face
+     * (WORKBENCH-TABS-PLAN D3, the Zones tab's live preview): no placement, no build, so an edit shows in seconds.
+     * Empty for a model too small to analyse.
+     */
+    denture_zone_nodes(model: number, profile: string, steep_deg: number): DentureZoneNodes;
+    /**
      * Review layers of a loaded aligner: the contact strip, the contours and, when given, the
      * diagnostic strips (`bands`: four masks of one byte per face, or empty), the sampled
      * contacts (position then normal, 6 numbers each), and a support mesh with a tip flag per
@@ -873,9 +935,15 @@ export class GeometrySession {
     diagnose(model: number, revision: number, profile: string, contact_faces: Uint8Array, outer_ridge_edges: Uint32Array, connector_edges: Uint32Array, opening_edges: Uint32Array, bands: Uint8Array, outer_contacts: Float64Array, inner_contacts: Float64Array, support_positions: Float32Array, support_indices: Uint32Array, tip_flags: Uint8Array): Diagnosis;
     /**
      * Step 1 evidence layers of a loaded aligner (`dental::review_orientation`): the detected trim
-     * chains, the two U ends, the bottom plane's outline and the back arrow. Review only.
+     * chains, the two U ends, the trim plane's outline and the back arrow. Review only.
      */
     diagnose_orientation(model: number, revision: number, profile: string): Diagnosis;
+    /**
+     * The closed loop of feature edges (open, or sharper than `sharp_deg`) nearest `point` on a loaded model,
+     * as vertex indices in walking order (`surface::surface_path::edge_loop_near`; docs/requests/surface-path.md
+     * item 2). Throws BAD_INPUT, INVALID_HANDLE, or the refusal code: no-edge-near, edge-not-a-loop.
+     */
+    edge_loop_near(model: number, point: Float64Array, reach_mm: number, sharp_deg: number): Uint32Array;
     /**
      * A policy with nothing in it, for a live edit call that does not use the policy (`reroute_support` with `allow_model_landing` false).
      */
@@ -973,6 +1041,13 @@ export class GeometrySession {
      * NaN keeps phase 0, the primaries; 0.5 samples halfway between them.
      */
     retune_dental_region(model: number, allowed_faces: Uint8Array, outer_edges: Uint32Array, opening_edges: Uint32Array, tuning: Float64Array, phase_fraction: number, profile: string): DentalRegionResult;
+    /**
+     * A path on a loaded model's surface from `start` to `end` (xyz, the model's frame, mm): the mesh
+     * vertex indices in order, joined by mesh edges, so it never leaves the surface
+     * (`surface::surface_path`; docs/requests/surface-path.md). `preference` is `SURFACE_PATH_LEN` f64.
+     * Throws BAD_INPUT, INVALID_HANDLE, or the refusal code: no-vertex-near, not-connected, longer-than-cap.
+     */
+    surface_path(model: number, start: Float64Array, end: Float64Array, preference: Float64Array): Uint32Array;
     /**
      * The mesh's positions through `matrix` (f64[16], column-major); `handedness` 0 keeps the
      * core frame, 1 mirrors Z for a left-handed host.
@@ -1218,6 +1293,11 @@ export class PolicyHandle {
      */
     candidate_points(): Float64Array;
     /**
+     * Why the drawn denture rim in force could not be used - the detected rim was used instead. Empty when it was
+     * used or none is set. The host must show it: a silent fallback would support a rim the operator replaced.
+     */
+    drawn_rim_problem(): string;
+    /**
      * A dental policy's part id of every face of the file (the layer "Parts"); empty for any other policy.
      */
     face_parts(): Uint32Array;
@@ -1257,7 +1337,17 @@ export class PolicyHandle {
      * Local lows of the dental rim whose face points up: no tip (rule `rimLowNeedsOverhang`), counted apart from the left-out tips; 0 for any other policy.
      */
     rim_lows_facing_up(): number;
+    /**
+     * Where a denture policy's rim came from: 0 detected, 2 drawn (`set_denture_drawn_rim`); 0 for any other policy.
+     */
+    rim_source(): number;
     ring_count(): number;
+    /**
+     * The trees of the build shown before this one (engine 74), as `Generation.take_tree_*` gave them: `ids` every contact it
+     * had, `from`/`into`/`heights` its joins. A build that merges pillars makes them again before any new one, so an edit moves
+     * only what it touched. Empty `ids`: none kept. Replaces the earlier ones: a kept handle must be told on every build.
+     */
+    set_kept_trees(ids: string[], from: string[], into: string[], heights: Float64Array): void;
     /**
      * The dental model-landing allow list (tip ids): those tips may be supported from the model's own surface even when the rule
      * `dentalModelLanding` is 0 (denture builds only; replaces the earlier list). The UI bubble "support from model surface" fills it.
@@ -1400,6 +1490,14 @@ export function face_mask_contour_segments(positions: Float32Array, pairs: Uint3
 export function face_mask_overlay(positions: Float32Array, indices: Uint32Array, allowed: Uint8Array): FaceOverlay;
 
 /**
+ * Drops what support builds keep between calls on one model (routes and crossing answers,
+ * `supports/generate/kept.rs`), so the next build is cold. For a bench that times cold builds in one
+ * process (the second build of a model is otherwise warm and fast) and a host that wants the memory
+ * back. Additive: no engine version change (MAINTAINING.md rule 2).
+ */
+export function forget_kept_builds(): void;
+
+/**
  * `generic_policy`: the contacts of a unit (unit-local space): automatic minus deleted and zoned,
  * plus manual. `face_count` is the source mesh's face count.
  */
@@ -1413,6 +1511,11 @@ export function hiding_removal_ids(auto_ids: string[], deleted: string[]): strin
 export function invert_matrix(matrix: Float64Array): Float64Array;
 
 export function live_mesh_handles(): number;
+
+/**
+ * The digest of the Orient graph in force, or "default" (engine 71).
+ */
+export function orient_graph_digest(): string;
 
 /**
  * Tips on every part's exposed faces.
@@ -1450,6 +1553,21 @@ export function position_ids(positions: Float64Array): string[];
  * A finer display copy of a mesh for the zone layer (the input when it already fits).
  */
 export function refine_for_overlay(positions: Float32Array, indices: Uint32Array, max_edge: number, max_triangles: number): WeldResult;
+
+/**
+ * Registers a whole ALIGNER profile from its JSON text (engine 70, the aligner half) and returns its
+ * id; every aligner call then accepts it. Refused with `PROFILE_INVALID` and `detail`, exactly as
+ * `register_denture_profile`.
+ */
+export function register_aligner_profile(text: string): string;
+
+/**
+ * Registers a whole denture profile from its JSON text (engine 70; mixoDental docs/TYPE-PIPELINE.md
+ * unit E1) and returns its id; every denture call then accepts that id. Refused with
+ * `PROFILE_INVALID` and a `detail` naming the problem: a key missing or unknown, another schema, a
+ * print-angle search the scan cannot run, or a built-in's id. Re-registering an id replaces it.
+ */
+export function register_denture_profile(text: string): string;
 
 /**
  * IDs of stored automatic contacts re-derived from their positions (`rekeyPoints`).
@@ -1496,6 +1614,45 @@ export function repair_strides(): Uint32Array;
 export function rule_names(): string[];
 
 /**
+ * Turn THIS case's front and/or teeth side round from what the detector decided (engine 71; mixoDental
+ * WORKBENCH-TABS-PLAN C2): one slot, set by the host before every denture job on the case, (false, false) clears it.
+ * Returns the flip as a word ("none", "front", "teeth", "front+teeth"); it joins both denture cache keys.
+ */
+export function set_denture_case_flip(front: boolean, teeth: boolean): string;
+
+/**
+ * Set the rim the operator drew for the denture the NEXT calls analyse (mixoDental `docs/ORIENT-NODES.md` section
+ * 10, step 10: a drawn rim replaces the detected one), as `x y z` points in the mesh frame in drawn order; an empty
+ * list clears it. ONE slot, not one per model: the host sets or clears it before every denture job. Throws
+ * `DRAWN_RIM_INVALID` with a `detail` for a drawing that can never be a rim, keeping the previous one. Returns the
+ * digest now in force ("none" when cleared); it is part of the analysis cache key. A drawing the model cannot carry
+ * is not refused here (that needs the mesh): the analysis uses the detected rim and says why (`drawn_rim_problem`).
+ */
+export function set_denture_drawn_rim(points: Float64Array, closed: boolean): string;
+
+/**
+ * Set the Orient graph the next denture orientations evaluate (engine 71; mixoDental `docs/ORIENT-NODES.md` U4/U5),
+ * or "" for today's default (arch frame, up decision, upright pose). VALIDATED HERE: a graph that cannot run throws
+ * `ORIENT_GRAPH_INVALID` with `detail` naming the node, and the previous graph stays. Returns the digest in force
+ * ("default" when cleared); it joins both denture cache keys.
+ */
+export function set_orient_graph(json: string): string;
+
+/**
+ * Set the zone graph the next denture analyses evaluate - the graph the node editor composes
+ * (mixoDental `docs/NODE-PLAN.md`, core `dental::denture::zone_graph`) - or clear it with "" to run
+ * today's default. VALIDATED HERE, not mid-run: a graph that would not run throws
+ * `ZONE_GRAPH_INVALID` with `detail` naming the node, and the previous graph stays in force. Returns
+ * the digest now in force ("default" when cleared). The digest is part of the analysis cache key, so a
+ * changed graph is never handed the masks of the old one.
+ *
+ * A graph whose top-level `"kind"` is `"aligner"` goes to the aligner's LOCKED graph instead
+ * (`dental::aligner_graph`, build step 4.4): only its default is accepted, it returns "default", and it
+ * never touches the denture's graph. No `"kind"` means denture, so every older caller is unchanged.
+ */
+export function set_zone_graph(json: string): string;
+
+/**
  * Positions of any mesh (not necessarily in a session) through a matrix; see `GeometrySession.transform`.
  */
 export function transform_positions(positions: Float32Array, matrix: Float64Array, handedness: number): Float32Array;
@@ -1516,6 +1673,12 @@ export function vertex_normals(positions: Float32Array, indices: Uint32Array): F
  * Transforms and welds one raw mesh; empty indices mean sequential corners.
  */
 export function weld_positions_in_place(positions: Float32Array, indices: Uint32Array, matrix: Float64Array): WeldResult;
+
+/**
+ * The digest of the zone graph in force, or "default". A run reports it, so it can never look as
+ * though it used an edited graph when it ran the default, or the other way round.
+ */
+export function zone_graph_digest(): string;
 
 /**
  * Whether `point` is zoned by the no-support `zones` (`ZONE_STRIDE` f64 each): the last stamp that
@@ -1540,6 +1703,7 @@ export interface InitOutput {
     readonly __wbg_dentureorientresult_free: (a: number, b: number) => void;
     readonly __wbg_denturereviewresult_free: (a: number, b: number) => void;
     readonly __wbg_denturetiltpaths_free: (a: number, b: number) => void;
+    readonly __wbg_denturezonenodes_free: (a: number, b: number) => void;
     readonly __wbg_diagnosis_free: (a: number, b: number) => void;
     readonly __wbg_faceoverlay_free: (a: number, b: number) => void;
     readonly __wbg_generation_free: (a: number, b: number) => void;
@@ -1635,6 +1799,7 @@ export interface InitOutput {
     readonly dentureorientresult_rotation: (a: number) => [number, number];
     readonly dentureorientresult_status: (a: number) => number;
     readonly dentureorientresult_teeth_decided: (a: number) => number;
+    readonly denturereviewresult_allowed_cavity_mask: (a: number) => [number, number];
     readonly denturereviewresult_allowed_mask: (a: number) => [number, number];
     readonly denturereviewresult_area_regions: (a: number) => [number, number];
     readonly denturereviewresult_box_: (a: number) => [number, number];
@@ -1646,6 +1811,7 @@ export interface InitOutput {
     readonly denturereviewresult_drain_mask: (a: number) => [number, number];
     readonly denturereviewresult_drain_pockets: (a: number) => [number, number];
     readonly denturereviewresult_drain_sockets: (a: number) => [number, number];
+    readonly denturereviewresult_drawn_rim_problem: (a: number) => [number, number];
     readonly denturereviewresult_face_parts: (a: number) => [number, number];
     readonly denturereviewresult_fitting_check: (a: number) => [number, number];
     readonly denturereviewresult_fitting_mask: (a: number) => [number, number];
@@ -1680,6 +1846,7 @@ export interface InitOutput {
     readonly denturereviewresult_rim_lows_facing_up: (a: number) => number;
     readonly denturereviewresult_rim_plane: (a: number) => [number, number];
     readonly denturereviewresult_rim_sizes: (a: number) => [number, number];
+    readonly denturereviewresult_rim_source: (a: number) => number;
     readonly denturereviewresult_self_support_faces: (a: number) => [number, number];
     readonly denturereviewresult_self_support_info: (a: number) => [number, number];
     readonly denturereviewresult_socket_mask: (a: number) => [number, number];
@@ -1695,6 +1862,8 @@ export interface InitOutput {
     readonly denturereviewresult_unsupportable: (a: number) => [number, number];
     readonly denturereviewresult_up: (a: number) => [number, number];
     readonly denturereviewresult_up_decision: (a: number) => [number, number];
+    readonly denturereviewresult_zone_node_ids: (a: number) => [number, number];
+    readonly denturereviewresult_zone_node_values: (a: number) => [number, number];
     readonly denturetiltpaths_counts: (a: number) => [number, number];
     readonly denturetiltpaths_ok: (a: number) => number;
     readonly denturetiltpaths_overhang_mm2: (a: number) => number;
@@ -1702,6 +1871,8 @@ export interface InitOutput {
     readonly denturetiltpaths_rotation: (a: number) => [number, number];
     readonly denturetiltpaths_states: (a: number) => [number, number];
     readonly denturetiltpaths_tips: (a: number) => [number, number];
+    readonly denturezonenodes_ids: (a: number) => [number, number];
+    readonly denturezonenodes_values: (a: number) => [number, number];
     readonly diagnose_mesh: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly diagnosis_layer_color: (a: number, b: number) => number;
     readonly diagnosis_layer_count: (a: number) => number;
@@ -1714,9 +1885,11 @@ export interface InitOutput {
     readonly face_mask_overlay: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly faceoverlay_take_normals: (a: number) => [number, number];
     readonly faceoverlay_take_positions: (a: number) => [number, number];
+    readonly forget_kept_builds: () => void;
     readonly generation_contact_fits: (a: number) => [number, number];
     readonly generation_island_reason: (a: number) => [number, number];
     readonly generation_reason: (a: number) => [number, number];
+    readonly generation_resin_mm3: (a: number) => [number, number];
     readonly generation_revision: (a: number) => number;
     readonly generation_status: (a: number) => number;
     readonly generation_stop_reason: (a: number) => [number, number];
@@ -1744,6 +1917,7 @@ export interface InitOutput {
     readonly generation_take_reach: (a: number) => [number, number];
     readonly generation_take_rings: (a: number) => [number, number];
     readonly generation_take_tags: (a: number) => [number, number];
+    readonly generation_take_tree_ids: (a: number) => [number, number];
     readonly generation_take_unresolved_best_gaps: (a: number) => [number, number];
     readonly generation_take_unresolved_ids: (a: number) => [number, number];
     readonly generation_take_unresolved_kinds: (a: number) => [number, number];
@@ -1752,6 +1926,9 @@ export interface InitOutput {
     readonly generation_take_unresolved_points: (a: number) => [number, number];
     readonly generation_take_unresolved_reasons: (a: number) => [number, number];
     readonly generation_take_unresolved_streams: (a: number) => [number, number];
+    readonly generation_tree_from: (a: number) => [number, number];
+    readonly generation_tree_heights: (a: number) => [number, number];
+    readonly generation_tree_into: (a: number) => [number, number];
     readonly generation_trials: (a: number) => number;
     readonly generic_policy_contacts: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number, r: number, s: number, t: number, u: number, v: number, w: number) => [number, number, number];
     readonly genericplacement_take_ids: (a: number) => [number, number];
@@ -1769,9 +1946,11 @@ export interface InitOutput {
     readonly genericpolicyresult_take_structures: (a: number) => [number, number];
     readonly geometrysession_dental_legacy_fill: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number, r: number, s: number) => [number, number, number];
     readonly geometrysession_dental_policy: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number, r: number, s: number, t: number, u: number, v: number, w: number) => [number, number, number];
+    readonly geometrysession_dental_region_from_loops: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number) => [number, number, number];
     readonly geometrysession_dental_rim_from_points: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
     readonly geometrysession_dental_tilt_scan: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
     readonly geometrysession_denture_compare_areas: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number];
+    readonly geometrysession_denture_orient_nodes: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly geometrysession_denture_policy: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
     readonly geometrysession_denture_policy_ruled: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number];
     readonly geometrysession_denture_review: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
@@ -1779,8 +1958,10 @@ export interface InitOutput {
     readonly geometrysession_denture_tilt_paths: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number];
     readonly geometrysession_denture_tilt_scan: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number, number];
     readonly geometrysession_denture_tilt_scan_ruled: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number];
+    readonly geometrysession_denture_zone_nodes: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
     readonly geometrysession_diagnose: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number, r: number, s: number, t: number, u: number, v: number, w: number, x: number, y: number) => [number, number, number];
     readonly geometrysession_diagnose_orientation: (a: number, b: number, c: number, d: number, e: number) => [number, number, number];
+    readonly geometrysession_edge_loop_near: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number, number];
     readonly geometrysession_empty_policy: (a: number) => number;
     readonly geometrysession_generate: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number, r: number, s: number, t: number, u: number, v: number, w: number, x: number, y: number) => [number, number, number];
     readonly geometrysession_generic_place: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
@@ -1801,6 +1982,7 @@ export interface InitOutput {
     readonly geometrysession_release_mesh: (a: number, b: number) => [number, number];
     readonly geometrysession_reroute_support: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number, n: number, o: number, p: number, q: number) => [number, number, number];
     readonly geometrysession_retune_dental_region: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number, l: number, m: number) => [number, number, number];
+    readonly geometrysession_surface_path: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number) => [number, number, number, number];
     readonly geometrysession_transform: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
     readonly geometrysession_used_bytes: (a: number) => number;
     readonly handwork_take_counts: (a: number) => [number, number];
@@ -1829,6 +2011,7 @@ export interface InitOutput {
     readonly meshrepairresult_take_loops_before: (a: number) => [number, number];
     readonly meshrepairresult_take_positions: (a: number) => [number, number];
     readonly meshrepairresult_take_steps: (a: number) => [number, number];
+    readonly orient_graph_digest: () => [number, number];
     readonly part_tips: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number) => [number, number, number];
     readonly parttipsresult_take_face_parts: (a: number) => [number, number];
     readonly parttipsresult_take_hidden: (a: number) => [number, number];
@@ -1854,6 +2037,7 @@ export interface InitOutput {
     readonly policyhandle_candidate_faces: (a: number) => [number, number];
     readonly policyhandle_candidate_ids: (a: number) => [number, number];
     readonly policyhandle_candidate_points: (a: number) => [number, number];
+    readonly policyhandle_drawn_rim_problem: (a: number) => [number, number];
     readonly policyhandle_face_parts: (a: number) => [number, number];
     readonly policyhandle_island_facts: (a: number) => [number, number];
     readonly policyhandle_islands_note: (a: number) => [number, number];
@@ -1865,12 +2049,16 @@ export interface InitOutput {
     readonly policyhandle_repair_budget: (a: number) => number;
     readonly policyhandle_reproduced: (a: number) => number;
     readonly policyhandle_rim_lows_facing_up: (a: number) => number;
+    readonly policyhandle_rim_source: (a: number) => number;
     readonly policyhandle_ring_count: (a: number) => number;
+    readonly policyhandle_set_kept_trees: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number) => [number, number];
     readonly policyhandle_set_model_landing_allow: (a: number, b: number, c: number) => void;
     readonly policyhandle_structures: (a: number) => [number, number];
     readonly policyhandle_suggested_points: (a: number) => [number, number];
     readonly position_ids: (a: number, b: number) => [number, number, number, number];
     readonly refine_for_overlay: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
+    readonly register_aligner_profile: (a: number, b: number) => [number, number, number, number];
+    readonly register_denture_profile: (a: number, b: number) => [number, number, number, number];
     readonly rekey_contact_ids: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly rekey_hand_work: (a: number, b: number, c: number, d: number, e: number, f: number, g: number, h: number, i: number, j: number, k: number) => [number, number, number];
     readonly remap_deleted_ids: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number, number, number];
@@ -1882,6 +2070,10 @@ export interface InitOutput {
     readonly reroute_refusal: (a: number) => [number, number];
     readonly reroute_take_pieces: (a: number) => [number, number];
     readonly rule_names: () => [number, number];
+    readonly set_denture_case_flip: (a: number, b: number) => [number, number];
+    readonly set_denture_drawn_rim: (a: number, b: number, c: number) => [number, number, number, number];
+    readonly set_orient_graph: (a: number, b: number) => [number, number, number, number];
+    readonly set_zone_graph: (a: number, b: number) => [number, number, number, number];
     readonly supportproblems_take_areas: (a: number) => [number, number];
     readonly supportproblems_take_positions: (a: number) => [number, number];
     readonly transform_positions: (a: number, b: number, c: number, d: number, e: number) => [number, number, number, number];
@@ -1891,6 +2083,7 @@ export interface InitOutput {
     readonly weld_positions_in_place: (a: number, b: number, c: any, d: number, e: number, f: number, g: number) => [number, number, number];
     readonly weldresult_take_indices: (a: number) => [number, number];
     readonly weldresult_take_positions: (a: number) => [number, number];
+    readonly zone_graph_digest: () => [number, number];
     readonly zoned_at: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

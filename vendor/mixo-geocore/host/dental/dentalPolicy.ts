@@ -31,6 +31,12 @@ interface DentalPolicyBase {
 export type DentalPolicy =
   | (DentalPolicyBase & { kind?: 'legacy'; origin?: 'manual-area' })
   | (DentalPolicyBase & { kind: 'two-contour'; region: Extract<DentalRegionProposal, { kind: 'proposal' }>;
+    /**
+     * `'drawn-rim'`: the region was cut by a rim the operator drew (`regionFromLoops`), not detected. The engine reads
+     * it exactly like a detected area; the field is for the app, which must not detect over the operator's own work.
+     * Absent: detected.
+     */
+    origin?: 'drawn-rim';
     /** Absent on older projects: reproduce the original defaults exactly. */
     tuning?: DentalTuning;
     structure?: DentalStructure });

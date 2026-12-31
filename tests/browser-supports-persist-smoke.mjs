@@ -25,7 +25,7 @@ writeFileSync(join(tmp, 'torus.stl'), torusStl());
 writeFileSync(join(tmp, 'small.stl'), torusStl(14, 5, 24, 12));
 writeFileSync(join(tmp, 'other.stl'), torusStl(30, 5, 72, 36));
 
-const app = await bootSupportApp({ prefix: 'mixomesh-persist-' });
+const app = await bootSupportApp({ prefix: 'mixomesh-persist-', swiftshader: process.argv.includes('--swiftshader') });
 const { run, w } = app;
 
 await run(`(async () => {

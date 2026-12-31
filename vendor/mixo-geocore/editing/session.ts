@@ -101,10 +101,15 @@ export type CoreSessionEvent =
   /** Undo of a cleared selection: exactly these ids again. */
   | { type: 'restoreSelection'; ids: readonly string[] };
 
-/** The selection empties on every mode change; a tool only one mode offers falls back to Add. */
+/**
+ * The selection empties on every mode change; a tool only one mode offers falls back to Add.
+ * Support Edit Mode OPENS ON SELECT (click), whatever was in hand when it was left (mixodental round 42, Fable +
+ * Codex): the first click after entering must not change the model, the way the dental steps already rest on Select.
+ */
 function withMode(state: EditSession, mode: EditMode): EditSession {
   if (mode === state.mode) return state;
-  return { ...state, mode, shiftHeld: false, selection: NO_SELECTION, tool: modeOwnedTool(state.tool) ? 'add' : state.tool };
+  const left = { ...state, mode, shiftHeld: false, selection: NO_SELECTION };
+  return mode === 'edit' ? { ...left, tool: 'select', selectStyle: 'click' } : { ...left, tool: modeOwnedTool(state.tool) ? 'add' : state.tool };
 }
 
 function withSelection(state: EditSession, selection: ReadonlySet<string>): EditSession {
