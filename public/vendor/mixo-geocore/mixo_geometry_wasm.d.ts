@@ -749,6 +749,24 @@ export class Generation {
      * Model-landed tips: the landing tier of each (1 allowed area, 2 other surface, 3 no-support zone).
      */
     take_model_landed_tiers(): Uint8Array;
+    /**
+     * A model that stands on the plate itself (engine 77, `supports::on_plate`): touching area mm2, shadow mm2, poor base (0/1), plate
+     * area under space that may trap resin mm2. Empty for a lifted or a dental model.
+     */
+    take_on_plate(): Float64Array;
+    /**
+     * Ids of the contacts too close to the plate for a support (in `take_left_out_ids` too).
+     */
+    take_on_plate_too_low(): string[];
+    /**
+     * Ids of the contacts on the touching area: the plate holds them, so none was built.
+     */
+    take_on_plate_touching(): string[];
+    /**
+     * Low overhangs of such a model that nothing holds, 9 values (three corners, build frame) a triangle: shallow slopes that start at
+     * the plate, with no room for a support. For the app to mark, with the advice to lift or tilt the model.
+     */
+    take_on_plate_unreached(): Float32Array;
     take_positions(): Float32Array;
     take_reach(): Float64Array;
     /**
@@ -1913,6 +1931,10 @@ export interface InitOutput {
     readonly generation_take_model_landed_ids: (a: number) => [number, number];
     readonly generation_take_model_landed_points: (a: number) => [number, number];
     readonly generation_take_model_landed_tiers: (a: number) => [number, number];
+    readonly generation_take_on_plate: (a: number) => [number, number];
+    readonly generation_take_on_plate_too_low: (a: number) => [number, number];
+    readonly generation_take_on_plate_touching: (a: number) => [number, number];
+    readonly generation_take_on_plate_unreached: (a: number) => [number, number];
     readonly generation_take_positions: (a: number) => [number, number];
     readonly generation_take_reach: (a: number) => [number, number];
     readonly generation_take_rings: (a: number) => [number, number];

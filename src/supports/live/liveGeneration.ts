@@ -25,6 +25,7 @@ import type { TriangleMesh } from '@mixo-geocore/host/core/analysis/types';
 import type { GeneratedSupportMesh } from '@mixo-geocore/host/core/supports/mesh';
 import type { SupportProblem } from '@mixo-geocore/host/core/analysis/supportCheck';
 import { islandProblems } from '@mixo-geocore/editing/islandProblems';
+import { onPlateInfo, plateHoldsAll } from './onPlate';
 import { omittedProblems } from '@mixo-geocore/editing/omittedProblem';
 import { landedStatus } from '@mixo-geocore/editing/regenerate';
 import workerUrl from '../../support-engine/meshWorker.entry.ts?worker&url';
@@ -49,7 +50,7 @@ import { anchorOffset, supportToBabylon } from '../BabylonViewportPort';
 import { withRestTransform } from '../../core/scene/ImportBounce.js';
 import { createSceneSource } from '../sceneSource';
 import { scenePose } from '../sceneSource';
-import { appSupportLayers } from '../layers/index';
+import { appSupportLayers, clearAppSupportLayers } from '../layers/index';
 import { commitSupportEdits, LiftForSupportsCommand, RegenerateRekeyCommand } from '../commands';
 import { JobScheduler, type JobRequest } from './jobScheduler';
 import { statusText } from './statusText';
@@ -344,11 +345,12 @@ async function runJob(id: string, job: JobRequest): Promise<void> {
   const emptyBuild = built.indices.length === 0;
   // Contacts inside ANOTHER object: computed from the contacts the build actually used, so a
   // support the operator removed by hand is not reported as a problem with the overlap.
-  const dropped = new Set(built.dropped);
+  const dropped = new Set([...built.dropped, ...(built.onPlate?.touching ?? [])]);
+  const onPlate = onPlateInfo(built);
   const others = await insideOtherObjects(id, om, jobContacts(inputs).filter((contact) => !dropped.has(contact.id)));
   if (!job.current()) { liveStats.dropped++; return; }
   if (others.count > 0) notify({ message: t('supportLive.insideOthers', { n: others.count, names: others.names.join(', ') }) });
-  verdicts.set(id, { status: emptyBuild ? 'nothing-built' : built.verdict?.status ?? 'inconclusive', dropped: built.dropped.length, islands: built.islands?.status === 'ok' ? built.islands.islands.filter((i) => i.status === 'unresolved').length : 0, ...(buried ? { buried } : {}), ...(others.count ? { insideOthers: others.count } : {}), ...(om.noiseShells.length ? { noiseShells: om.noiseShells.length } : {}), ...(built.fallbacks?.length ? { fallbacks: built.fallbacks } : {}) });
+  verdicts.set(id, { status: plateHoldsAll(built) ? 'plate-holds' : emptyBuild ? 'nothing-built' : built.verdict?.status ?? 'inconclusive', dropped: built.dropped.length, islands: built.islands?.status === 'ok' ? built.islands.islands.filter((i) => i.status === 'unresolved').length : 0, ...(buried ? { buried } : {}), ...(others.count ? { insideOthers: others.count } : {}), ...(om.noiseShells.length ? { noiseShells: om.noiseShells.length } : {}), ...(built.fallbacks?.length ? { fallbacks: built.fallbacks } : {}), ...(onPlate ? { onPlate } : {}) });
   if (built.fallbacks?.includes('brace-pruned') || built.dentalStructureFallback?.includes('brace-pruned')) notify({ message: t('supportLive.bracePruned') });
   // Auto tree on and no tree: a joint needs Branch descent plus Support spacing between the tips and the plate.
   if (record.settings.scatterAutoTree && record.settings.previewMode === 'FULL' && !emptyBuild && !built.fallbacks?.includes('tree') && !built.components.some((c) => c.part === 'tree-branch')) notify({ message: t('supportLive.noTrees') });
@@ -452,7 +454,8 @@ export const exportStats: { last: Record<string, { scale: number; contactIds: st
  * scaled and the supports built anew at that size (ratio rule: tips are never scaled). Stale
  * supports (flag, or a geometry hash / pose that no longer matches the build) throw
  * `EXPORT_SUPPORTS_STALE`. Resolves null when the object has no built supports or the engine builds
- * none (every support removed).
+ * none (every support removed). A model the plate alone holds (lift 0) resolves to an empty mesh:
+ * nothing is missing from the file, so the export must not warn about it.
  */
 export async function buildSupportsForExport(id: string, scale = 1): Promise<SupportExportBuild | null> {
   const made = await exportBuild(id, scale, 'export');
@@ -501,7 +504,7 @@ async function exportBuild(id: string, scale: number, tag: 'export' | 'measure')
   const unitId = scale === 1 && tag === 'export' ? owner : `${owner}#${tag}`;
   const built = await mesher().build(unitId, { ...buildJob(sized.model, record, sized.inputs, objectName(owner)), mode: 'export' }, { key: 'Support building' });
   if (unitId !== owner) mesher().forget(unitId);
-  if (!built || built.indices.length === 0) return null;
+  if (!built || (built.indices.length === 0 && !plateHoldsAll(built))) return null;
   return { owner, om, built };
 }
 
@@ -615,8 +618,10 @@ export function installLiveGeneration(): void {
   subscribe(EVENTS.SUPPORTS_CHANGED, onSupportsChanged);
   // A project load / new reuses saved mesh ids with GeometryStore revisions back at 0, so the version key
   // alone cannot tell the new geometry from the old: the cached support-frame model goes (P4.1).
-  subscribe(EVENTS.PROJECT_NEW, () => forgetObjectModel());
-  subscribe(EVENTS.PROJECT_LOADED, () => forgetObjectModel());
+  // The drawn supports go with it: they belong to the project that was open.
+  const forget = () => { forgetObjectModel(); clearAppSupportLayers(); };
+  subscribe(EVENTS.PROJECT_NEW, forget);
+  subscribe(EVENTS.PROJECT_LOADED, forget);
   supportMode.onChange(onModeChanged);
   if (supportMode.isActive()) onModeChanged({ active: true, objectIds: supportMode.getObjectIds() });
   (window as any).__mxSupportLive = { stats: liveStats, exportStats, request: requestJob, cancel: cancelJob, busy: isJobBusy, lift: liftObject, generate, test: testHooks };

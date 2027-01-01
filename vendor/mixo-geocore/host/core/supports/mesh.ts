@@ -172,6 +172,29 @@ export interface SupportTrees {
   joins: { from: string; into: string; y: number }[];
 }
 
+/**
+ * A generic model that stands on the plate itself, lift 0 (engine 77, `supports::on_plate`): feet and raft keep `onPlateGapMm`
+ * clear of it, and these are the things worth telling the user.
+ */
+export interface OnPlate {
+  /** Tips on the touching area or within 2 mm beside and over it: the plate and the base hold them, so none was built. Neither dropped nor left out. */
+  touching: string[];
+  /** Tips too close to the plate for a support to fit; also in `dropped` and `leftOut`, not in `unresolved`. */
+  tooLow: string[];
+  /** Model area lying on the plate, and the model's shadow on it, mm2. */
+  touchMm2: number;
+  shadowMm2: number;
+  /** The touching area is too small to hold the model: lift it, or cut its base flat. */
+  poorBase: boolean;
+  /** Plate area enclosed by the model that MAY trap resin (no straight way out was found), mm2; 0 for none. */
+  sealedMm2: number;
+  /**
+   * Low overhangs nothing holds, 9 values (three corners, same frame as `positions`) a triangle; empty for none. A shallow slope that
+   * starts at the plate has no room for a support: mark it on the model and advise to lift or tilt it.
+   */
+  unreached: Float32Array;
+}
+
 export interface GeneratedSupportMesh extends TriangleMesh {
   /** Every part kind present, in first-seen order. */
   parts: SupportPart[];
@@ -196,6 +219,8 @@ export interface GeneratedSupportMesh extends TriangleMesh {
   resinMm3?: { supports: number; model: number };
   /** The trees of this build, for the next one to keep; absent when the build merges no pillars. */
   trees?: SupportTrees;
+  /** Set when the model stands on the plate itself (engine 77). */
+  onPlate?: OnPlate;
   /** Exact body-clearance verdict of the final mesh (`generate`); absent on a mesh not built by it. */
   verdict?: SupportVerdict;
   /** Revision of the request this mesh answers (`generate` echoes it); the host drops any other. */

@@ -52,7 +52,7 @@ including this app's own right-click and Ctrl+click to remove.
 
 ## Viewport layers
 
-`layers/` draws supports in the 3D viewport: `index.ts` (one root per scene), `supportMeshLayer.ts` (one mesh per object, grouped by part kind), `materials.ts` (shared per-kind materials), `pointerLayers.ts` (ghost tip, remove ring, brush ring), `zoneOverlay.ts` (no-support zones), `supportLayerTag.js` (the one predicate that hides these meshes from the rest of the app, D20) and `layers.test.ts`.
+`layers/` draws supports in the 3D viewport: `index.ts` (one root per scene), `supportMeshLayer.ts` (one mesh per object, grouped by part kind), `materials.ts` (shared per-kind materials), `pointerLayers.ts` (ghost tip, remove ring, brush ring), `zoneOverlay.ts` (no-support zones), `unreachedOverlay.ts` (low slopes no support reaches at lift 0), `supportLayerTag.js` (the one predicate that hides these meshes from the rest of the app, D20) and `layers.test.ts`.
 
 ## Geometry helpers
 
@@ -60,6 +60,7 @@ including this app's own right-click and Ctrl+click to remove.
 |---|---|
 | `crossObject.ts` | bounds and overlap between *different* objects. **This is the caller that legitimately declares its parts** — see the warning below |
 | `noiseShells.ts` | which shells are noise, by volume (`NOISE_MM3`) |
+| `live/onPlate.ts` | lift 0: the warnings of a model standing on the plate, and when the plate alone holds it |
 | `label.ts` | the printed label: `sanitizeLabel`, `labelFromName`, length cap |
 | `spike.ts` | the single-support spike path |
 | `features.test.ts` | tree, brace with pruning, raft and label through the real job path |

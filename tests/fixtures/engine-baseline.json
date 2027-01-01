@@ -1,6 +1,6 @@
 {
  "note": "mixoMesh own output, engine as vendored. RE-TAKE on re-vendor and READ the diff.",
- "engineVersion": 76,
+ "engineVersion": 77,
  "cube-overhang/LIGHT/budget": {
   "placed": 51,
   "buried": 0,

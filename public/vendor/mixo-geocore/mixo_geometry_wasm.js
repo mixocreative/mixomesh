@@ -2167,6 +2167,48 @@ export class Generation {
         return v1;
     }
     /**
+     * A model that stands on the plate itself (engine 77, `supports::on_plate`): touching area mm2, shadow mm2, poor base (0/1), plate
+     * area under space that may trap resin mm2. Empty for a lifted or a dental model.
+     * @returns {Float64Array}
+     */
+    take_on_plate() {
+        const ret = wasm.generation_take_on_plate(this.__wbg_ptr);
+        var v1 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
+        return v1;
+    }
+    /**
+     * Ids of the contacts too close to the plate for a support (in `take_left_out_ids` too).
+     * @returns {string[]}
+     */
+    take_on_plate_too_low() {
+        const ret = wasm.generation_take_on_plate_too_low(this.__wbg_ptr);
+        var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
+     * Ids of the contacts on the touching area: the plate holds them, so none was built.
+     * @returns {string[]}
+     */
+    take_on_plate_touching() {
+        const ret = wasm.generation_take_on_plate_touching(this.__wbg_ptr);
+        var v1 = getArrayJsValueFromWasm0(ret[0], ret[1]);
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
+     * Low overhangs of such a model that nothing holds, 9 values (three corners, build frame) a triangle: shallow slopes that start at
+     * the plate, with no room for a support. For the app to mark, with the advice to lift or tilt the model.
+     * @returns {Float32Array}
+     */
+    take_on_plate_unreached() {
+        const ret = wasm.generation_take_on_plate_unreached(this.__wbg_ptr);
+        var v1 = getArrayF32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
      * @returns {Float32Array}
      */
     take_positions() {

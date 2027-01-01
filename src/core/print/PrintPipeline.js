@@ -615,6 +615,7 @@ async function _addSupportClones(ctx, out, build = null) {
     // stays the sole owner of that toast. Give this its own key the moment a second cause lands in
     // this list, or the moment the owner rewords it.
     if (!built) { ctx.repairSkipped.push(name); continue; }
+    if (built.indices.length === 0) continue;   // lift 0 and the plate holds all of it: no supports needed
     const scene = unit.parts[0]?.mesh?.getScene?.();
     const mesh = new BABYLON.Mesh(`${name}__export`, scene);
     out.push({ meshId: null, logicalId: unit.logicalId, mesh, name, logicalName: unit.name, isSupport: true });

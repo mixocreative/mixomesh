@@ -56,6 +56,24 @@ describe('ProblemList', () => {
     expect(quiet.container.querySelector('.sp-verdict')?.textContent ?? '').not.toContain('another object');
   });
 
+  it('warns about a model that stands on the plate, and says when the plate alone holds it (lift 0)', () => {
+    supportUi.set({ verdicts: { obj: { status: 'plate-holds', dropped: 0, islands: 0, onPlate: { poorBase: true, sealedMm2: 289, tooLow: 2, unreached: { areaMm2: 70, at: [1, 2, 3] } } } } });
+    handlers.showProblem = vi.fn();
+    handlers.setBottomView = vi.fn();
+    const { container } = renderPanel(<><ProblemList unitName={() => 'Cup'} /><GenerateRow objectIds={['obj']} objectId="obj" /></>);
+    expect([...container.querySelectorAll('[data-on-plate]')].map((n) => n.getAttribute('data-on-plate'))).toEqual(['poor-base', 'sealed', 'too-low', 'unreached']);
+    fireEvent.click(within(container.querySelector('[data-on-plate="unreached"]') as HTMLElement).getByRole('button', { name: 'Show' }));
+    expect(handlers.setBottomView).toHaveBeenCalledWith(true);
+    expect(handlers.showProblem).toHaveBeenCalledWith(expect.objectContaining({ position: [1, 2, 3], unitId: 'obj' }));
+    delete handlers.showProblem;
+    delete handlers.setBottomView;
+    expect(container.querySelector('[data-on-plate="sealed"]')?.textContent).toContain('289');
+    expect(container.querySelector('.sp-verdict')?.textContent).toContain('The plate holds this model');
+    cleanup();
+    supportUi.set({ verdicts: { obj: { status: 'clear', dropped: 0, islands: 0 } } });
+    expect(renderPanel(<ProblemList />).container.querySelector('[data-on-plate]')).toBeNull();
+  });
+
   it('renders nothing without findings', () => {
     const { container } = renderPanel(<ProblemList />);
     expect(container.querySelector('.sp-problems')).toBeNull();
@@ -163,8 +181,8 @@ describe('every verdict the UI can show has a sentence in every locale', () => {
   it('covers each status, because the key is built from a template and the scanner cannot see it', async () => {
     // `GenerateRow` renders `supportPanel.verdict.${verdict.status}`. `npm run i18n:check` reports
     // 0 gaps for a missing one, because it looks for literal keys and this one is interpolated --
-    // so it would have let `nothing-built` ship untranslated. Assert the four by hand instead.
-    const statuses = ['clear', 'blocked', 'inconclusive', 'nothing-built'] as const;
+    // so it would have let `nothing-built` ship untranslated. Assert them by hand instead.
+    const statuses = ['clear', 'blocked', 'inconclusive', 'nothing-built', 'plate-holds'] as const;
     // `verdict.buried` and `verdict.dropped` ARE literal keys, so `i18n:check` sees them; they are
     // here anyway because they sit on the same line and a locale that loses one loses the sentence.
     const chips = ['dropped', 'islands', 'buried', 'insideOthers', 'noiseShells'] as const;

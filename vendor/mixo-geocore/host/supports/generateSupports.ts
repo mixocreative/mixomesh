@@ -176,6 +176,7 @@ interface Generation {
    */
   take_unresolved_kinds(): string[]; take_unresolved_normals(): Float64Array;
   take_footprint(): Float64Array;
+  take_on_plate(): Float64Array; take_on_plate_touching(): string[]; take_on_plate_too_low(): string[]; take_on_plate_unreached(): Float32Array;
   status(): number; reason(): string; stop_reason(): string; take_issues(): Uint32Array;
   take_island_heights(): Float64Array; take_island_vertices(): Uint32Array; take_island_status(): Uint8Array; island_reason(): string;
   take_rings(): Float64Array; trials(): number; revision(): number; free(): void;
@@ -357,9 +358,12 @@ export function generateSupports(contacts: readonly SupportContact[], settings: 
       const revision = result.revision();
       const treeIds = result.take_tree_ids();
       const [treeFrom, treeInto, treeHeights] = [result.tree_from(), result.tree_into(), result.tree_heights()];
+      // Empty for a model that does not stand on the plate itself (engine 77).
+      const base = result.take_on_plate();
       const mesh: GeneratedSupportMesh = {
         revision,
         ...(treeIds.length > 0 ? { trees: { ids: treeIds, joins: treeFrom.map((from, k) => ({ from, into: treeInto[k]!, y: treeHeights[k]! })) } } : {}),
+        ...(base.length === 4 ? { onPlate: { touching: result.take_on_plate_touching(), tooLow: result.take_on_plate_too_low(), touchMm2: base[0]!, shadowMm2: base[1]!, poorBase: base[2] === 1, sealedMm2: base[3]!, unreached: result.take_on_plate_unreached() } } : {}),
         positions: result.take_positions(), indices: result.take_indices(), parts, components,
         dropped: result.take_dropped(), droppedByZones: result.take_dropped_by_zones(), verdict, islands,
         lastResort: (() => {

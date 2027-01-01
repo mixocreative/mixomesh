@@ -184,6 +184,12 @@ export interface GenerateRules {
   partDebrisMm?: number;
   /** Plate auto-arrange (engine 53; default 6 mm): the least free distance between the footprints of two cases on one build plate (each build's space-map raft outline: the model's shadow joined with the foot discs, grown by the raft expand). One value for every case; the plate size comes from the printer profile. */
   plateGapMm?: number;
+  /** A generic model that stands on the plate itself, lift 0 (engine 77, default true): no tip on its touching area, feet and raft keep clear of it, the raft is one sheet with a hole around it (`raftGrid` is not used). False builds it like a lifted model. Never for aligners or dentures. */
+  onPlate?: boolean;
+  /** Model on the plate (engine 77, default 1 mm): the gap the feet and the raft keep from it. A foot narrows to keep it; where a foot at least 1 mm in radius does not fit, none stands. */
+  onPlateGapMm?: number;
+  /** Model on the plate (engine 77, default true): a tip with no way to the plate stands on the model below it. False leaves it out. */
+  onPlateLanding?: boolean;
   /** Denture self-supporting overhangs (default false): an overhang region (faces joined by edges) that is small, gentle and short gets no open-area grid tips, like a slicer's min-area / min-angle / max-reach rules. Island, lowest-point, rim, dental rim band and hole-band tips are kept. */
   overhangSelfSupport?: boolean;
   /** Self-supporting overhangs: a region with this much projected area (mm2) or more keeps its tips (default 4). */
@@ -316,6 +322,7 @@ export const RULE_NAMES: readonly string[] = [
   'plateGapMm',
   'dentalRimOverhangAngleDeg',
   'treeTwigFactor', 'treeBraceFactor',
+  'onPlate', 'onPlateGapMm', 'onPlateLanding',
 ];
 
 /** Name to slot, built once. `packRules` needs this direction to be able to refuse a name nobody reads. */
