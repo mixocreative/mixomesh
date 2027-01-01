@@ -11,7 +11,7 @@
 //   t5 Roof / t6 Cage (P5.5-P5.6) on a 20 mm cube: the Off / Roof / Cage mode (one at a time), the fields of
 //      each, clamps, the drawn parts (columns, cross bars, roof slab + roof braces / cage rings) and the export
 //      containing them (facets = drawn build); back to Off removes them from both
-//   The engine goldens (cube-overhang tree: 62 contacts, 7 trunks, 28 branches; roof: 12 columns, 72 cross
+//   The engine goldens (cube-overhang tree: 51 contacts, 14 trunk parts, 17 branches; roof: 12 columns, 48 cross
 //   bars, 1 roof, 15 roof braces) are asserted by src/supports/features.test.ts on the same job path.
 //   screenshots: .tmp/p5a/ (t1-t4), .tmp/p5b/ (t5-t6)
 //
@@ -132,11 +132,16 @@ try {
   const base = await parts();
   check('t1 Tree: off by default, plain pillars', !(await pressed('Auto tree')) && !('tree-trunk' in base.parts) && !('tree-branch' in base.parts) && (base.parts.pillar ?? 0) > 0, JSON.stringify(base.parts));
   check('t1 merge distance is hidden until Auto tree is on', !(await hasField('Merge distance')));
+  await run(`import('/src/supports/live/notices.ts').then((n) => { window.__notices = []; n.onNotice((x) => window.__notices.push(x.message)); return true; })`);
   check('t1 Auto tree toggle works', (await press('Auto tree')) && (await rec()).settings.scatterAutoTree === true);
+  // MIDDLE joins 3 mm below the tips, so at the default 5 mm lift there is no room for a tree under the ring: it says so.
+  const low = await parts();
+  check('t1 Tree: with no room for a tree each tip keeps a pillar and a notice says so', !('tree-branch' in low.parts) && low.parts.neck === base.parts.neck && await run(`window.__notices.some((m) => m.startsWith('No trees fit here'))`), JSON.stringify(low.parts));
+  await setField('Lift height', '12');
   const tree = await parts();
   const v1 = await verdict();
   console.log(`     tree build: parts ${JSON.stringify(tree.parts)}, fallbacks ${JSON.stringify(v1?.fallbacks ?? [])}`);
-  check('t1 Tree: branches / trunks are built (or the tree fell back and says so)', ('tree-trunk' in tree.parts) || ('tree-branch' in tree.parts) || (v1?.fallbacks ?? []).includes('tree'), JSON.stringify(tree.parts));
+  check('t1 Tree: branches and trunks are built, and Auto tree is not switched off', ('tree-trunk' in tree.parts) && ('tree-branch' in tree.parts) && !(v1?.fallbacks ?? []).includes('tree'), JSON.stringify(tree.parts));
   check('t1 merge distance, branch descent and safe distance fields are there', (await hasField('Merge distance')) && (await hasField('Branch descent')) && (await hasField('Safe distance')));
   await setField('Merge distance', '9999');
   check('t1 merge distance is clamped to the engine limit', (await rec()).settings.scatterMergeDistance === 1000, String((await rec()).settings.scatterMergeDistance));

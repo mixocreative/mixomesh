@@ -276,7 +276,7 @@ export const COMMANDS: Readonly<Record<CoreCommandId, Command>> = {
     disabledReason: (s) => (s.generating ? generatingReason : undefined),
   },
   'edit.add': addChoice('add', 'Add', 'Each click adds a support on the model'),
-  'edit.remove': addChoice('remove', 'Remove', 'Each click removes the support it hits, or the one nearest a click on the model within Click reach. Right-click does the same'),
+  'edit.remove': addChoice('remove', 'Remove', 'Each click removes the support it hits, or the one nearest a click on the model within Click reach'),
   'edit.dragSelect': dragChoice('select', 'Select', 'Dragging adds supports to the selection'),
   'edit.dragUnselect': dragChoice('unselect', 'Unselect', 'Dragging takes supports out of the selection'),
   /** A number field, set through its input: the Add bar and the right panel's Advanced render this one row. */

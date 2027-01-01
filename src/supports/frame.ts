@@ -101,7 +101,40 @@ export interface EngineModel {
   sourceVertices: number;
 }
 
-/** The parts of one logical object, moved into the engine frame, concatenated and welded by position. */
+/** A mesh counts as closed when its face vectors cancel out to this share of its total area. */
+const CLOSED_AREA_SHARE = 1e-3;
+
+/**
+ * Turns an inside-out closed mesh the right way round, in place (indices 1<->2 of every triangle). The engine reads
+ * inside and outside from the winding: on an inside-out model every support counts as standing inside the solid, so
+ * the repair dropped all of them. An open mesh has no inside to tell by, so it is left as it is. Face order and
+ * vertices do not change; only the engine's copy is touched, never the scene or an export. Returns whether it turned.
+ */
+export function faceOutward({ positions, indices }: TriangleMesh): boolean {
+  let volume = 0;
+  let area = 0;
+  const sum = [0, 0, 0];
+  const [ox, oy, oz] = [positions[0] ?? 0, positions[1] ?? 0, positions[2] ?? 0]; // near the model: keeps the products small
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    const a = indices[t]! * 3, b = indices[t + 1]! * 3, c = indices[t + 2]! * 3;
+    const ax = positions[a]! - ox, ay = positions[a + 1]! - oy, az = positions[a + 2]! - oz;
+    const ux = positions[b]! - ox - ax, uy = positions[b + 1]! - oy - ay, uz = positions[b + 2]! - oz - az;
+    const vx = positions[c]! - ox - ax, vy = positions[c + 1]! - oy - ay, vz = positions[c + 2]! - oz - az;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    sum[0]! += nx; sum[1]! += ny; sum[2]! += nz;
+    area += Math.hypot(nx, ny, nz);
+    volume += ax * nx + ay * ny + az * nz;
+  }
+  if (!(volume < 0) || Math.hypot(sum[0]!, sum[1]!, sum[2]!) > area * CLOSED_AREA_SHARE) return false;
+  for (let t = 0; t + 2 < indices.length; t += 3) {
+    const b = indices[t + 1]!;
+    indices[t + 1] = indices[t + 2]!;
+    indices[t + 2] = b;
+  }
+  return true;
+}
+
+/** The parts of one logical object, moved into the engine frame, concatenated, welded by position and facing outward. */
 export function partsToEngine(parts: readonly BabylonPart[]): EngineModel {
   let vertices = 0;
   let indexCount = 0;
@@ -121,6 +154,7 @@ export function partsToEngine(parts: readonly BabylonPart[]): EngineModel {
     iOff += across.length;
   }
   const welded = weldByPosition({ positions, indices });
+  faceOutward(welded.mesh);
   return { mesh: welded.mesh, sourceFace: welded.sourceFace, sourceVertices: vertices };
 }
 

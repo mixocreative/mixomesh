@@ -3,7 +3,7 @@ import { packRules, type GenerateRules } from './generateRules';
 import { GENERATE_PHASES, PROGRESS_STAGE, type GeneratePhase, type GeneratePhaseCallback } from '../core/progress';
 import type { ProgressCallback, TriangleMesh } from '../core/analysis/types';
 import type { JobTransform } from '../core/jobs';
-import type { GeneratedSupportMesh, SupportContact, SupportIssue, SupportPart, SupportVerdict, UnresolvedKind, UnresolvedPoint } from '../core/supports/mesh';
+import type { GeneratedSupportMesh, StructureFallback, SupportContact, SupportIssue, SupportPart, SupportTrees, SupportVerdict, UnresolvedKind, UnresolvedPoint } from '../core/supports/mesh';
 import type { LiveSupportSettings } from '../core/supports/settings';
 import type { ZoneStamp } from '../core/supports/zones';
 import { decodeComponents, packContacts, packSettings, packZones, type ColumnInput } from './supportBuildWasm';
@@ -41,12 +41,18 @@ export interface PolicyHandle {
   islands_note(): string;
   /** A denture policy's dental rim lows that face up and got no tip (rule `rimLowNeedsOverhang`); 0 for any other policy. */
   rim_lows_facing_up(): number;
+  /** Engine 71: a denture policy's rim source, 0 detected / 2 drawn; optional so test doubles may omit it. */
+  rim_source?(): number;
+  /** Engine 71: why the drawn denture rim in force could not be used (the detected rim was), else "". */
+  drawn_rim_problem?(): string;
   /** A dental policy's parts (dentures engine 50, aligners engine 56), `PART_STRIDE` numbers each (`dental/dentureParts.ts` decodes them); empty for any other policy. */
   part_list?(): Float64Array;
   /** A dental policy's part id of every face of the file; empty for any other policy. */
   face_parts?(): Uint32Array;
   /** The dental model-landing allow list (tip ids; engine 33, unplaced lowest points become candidates since engine 51, an island id `island-<vertex>` gets a tip at its lowest point since engine 54). Optional so test doubles may omit it. */
   set_model_landing_allow?(ids: string[]): void;
+  /** The trees to keep (engine 74): the contacts of that build, then who joined whom at what height. No ids: none. */
+  set_kept_trees(ids: string[], from: string[], into: string[], heights: Float64Array): void;
   free(): void;
 }
 
@@ -120,6 +126,8 @@ export interface GenerateOptions {
   frame?: JobTransform;
   /** The plate's height in `frame` (default 0); a lift change moves it instead of the model (see `SupportJob.plate`). */
   plateY?: number;
+  /** The trees of the build this one follows, to keep (see `SupportJob.trees`). */
+  trees?: SupportTrees;
   /** Text embossed on the raft label; '' for none. */
   labelText?: string;
   /** No-support zone stamps, in the build frame. */
@@ -141,7 +149,7 @@ export interface GenerateOptions {
 export interface GenerateOutput {
   mesh: GeneratedSupportMesh;
   rings: RingMeasure[];
-  fallback: Array<'tree' | 'brace' | 'brace-pruned'>;
+  fallback: StructureFallback[];
   trials: number;
   revision: number;
 }
@@ -153,6 +161,8 @@ interface Generation {
   take_left_out_ids(): string[]; take_left_out_points(): Float64Array; take_left_out_reasons(): string[];
   take_last_resort_ids(): string[]; take_last_resort_tiers(): Uint8Array; take_last_resort_clearances(): Float64Array;
   contact_fits(): Uint32Array;
+  resin_mm3(): Float64Array;
+  take_tree_ids(): string[]; tree_from(): string[]; tree_into(): string[]; tree_heights(): Float64Array;
   take_model_landed_ids(): string[]; take_model_landed_tiers(): Uint8Array; take_model_landed_points(): Float64Array;
   take_unresolved_ids(): string[]; take_unresolved_streams(): string[]; take_unresolved_points(): Float64Array; take_unresolved_reasons(): string[];
   take_unresolved_best_gaps(): Float64Array; take_unresolved_needed(): Float64Array;
@@ -166,6 +176,7 @@ interface Generation {
    */
   take_unresolved_kinds(): string[]; take_unresolved_normals(): Float64Array;
   take_footprint(): Float64Array;
+  take_on_plate(): Float64Array; take_on_plate_touching(): string[]; take_on_plate_too_low(): string[]; take_on_plate_unreached(): Float32Array;
   status(): number; reason(): string; stop_reason(): string; take_issues(): Uint32Array;
   take_island_heights(): Float64Array; take_island_vertices(): Uint32Array; take_island_status(): Uint8Array; island_reason(): string;
   take_rings(): Float64Array; trials(): number; revision(): number; free(): void;
@@ -305,6 +316,9 @@ export function generateSupports(contacts: readonly SupportContact[], settings: 
     const data = site.policy(policy, options.frame);
     let result: Generation;
     try {
+      // Told on every build: a site keeps its policy handle, and with it the trees of the build before.
+      const kept = options.trees ?? { ids: [], joins: [] };
+      data.handle.set_kept_trees([...kept.ids], kept.joins.map((j) => j.from), kept.joins.map((j) => j.into), Float64Array.from(kept.joins, (j) => j.y));
       result = wasm.generate(handle, inputs.map((c) => c.id), packed.contacts, packed.shapes, packSettings(settings), options.mode === 'export' ? 1 : 0,
         options.labelText ?? '', packZones(options.zones ?? []), data.handle, packLimits(options.limits), packRules(options.rules), options.revision ?? 0, options.plateY ?? 0,
         options.frame ? frameArray(options.frame) : new Float64Array(), phaseListener(options.onPhase));
@@ -342,8 +356,14 @@ export function generateSupports(contacts: readonly SupportContact[], settings: 
         rings.push({ perimeterMm: rows[k]!, retained: rows[k + 1]!, maxGapMm: rows[k + 2]!, reviewGapMm: rows[k + 3]!, needsReview: rows[k + 4] === 1 });
       }
       const revision = result.revision();
+      const treeIds = result.take_tree_ids();
+      const [treeFrom, treeInto, treeHeights] = [result.tree_from(), result.tree_into(), result.tree_heights()];
+      // Empty for a model that does not stand on the plate itself (engine 77).
+      const base = result.take_on_plate();
       const mesh: GeneratedSupportMesh = {
         revision,
+        ...(treeIds.length > 0 ? { trees: { ids: treeIds, joins: treeFrom.map((from, k) => ({ from, into: treeInto[k]!, y: treeHeights[k]! })) } } : {}),
+        ...(base.length === 4 ? { onPlate: { touching: result.take_on_plate_touching(), tooLow: result.take_on_plate_too_low(), touchMm2: base[0]!, shadowMm2: base[1]!, poorBase: base[2] === 1, sealedMm2: base[3]!, unreached: result.take_on_plate_unreached() } } : {}),
         positions: result.take_positions(), indices: result.take_indices(), parts, components,
         dropped: result.take_dropped(), droppedByZones: result.take_dropped_by_zones(), verdict, islands,
         lastResort: (() => {
@@ -361,6 +381,10 @@ export function generateSupports(contacts: readonly SupportContact[], settings: 
           const tiers = result.take_model_landed_tiers();
           const points = result.take_model_landed_points();
           return ids.map((id, k) => ({ id, tier: LANDING_TIERS[tiers[k]!] ?? 'unknown', position: [points[k * 3]!, points[k * 3 + 1]!, points[k * 3 + 2]!] as [number, number, number] }));
+        })(),
+        resinMm3: (() => {
+          const [supports, model] = result.resin_mm3();
+          return { supports: supports!, model: model! };
         })(),
         footprint: unpackFootprint(result.take_footprint(), options.frame ? [options.frame.position[0], options.frame.position[2]] : [0, 0]),
         unresolved: (() => {
@@ -388,8 +412,8 @@ export function generateSupports(contacts: readonly SupportContact[], settings: 
           return ids.map((id, k) => ({ id, position: [points[k * 3]!, points[k * 3 + 1]!, points[k * 3 + 2]!] as [number, number, number], reason: reasons[k]! }));
         })(),
       };
-      // Fallback codes: 1 tree, 3 brace-pruned, anything else brace.
-      return { mesh, rings, fallback: Array.from(result.take_fallback(), (f) => (f === 1 ? 'tree' as const : f === 3 ? 'brace-pruned' as const : 'brace' as const)), trials: result.trials(), revision };
+      // Fallback codes: 1 tree, 3 brace-pruned, 4 tree-pruned, anything else brace.
+      return { mesh, rings, fallback: Array.from(result.take_fallback(), (f) => (f === 1 ? 'tree' as const : f === 3 ? 'brace-pruned' as const : f === 4 ? 'tree-pruned' as const : 'brace' as const)), trials: result.trials(), revision };
     } finally {
       result.free();
     }

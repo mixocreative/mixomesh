@@ -48,7 +48,6 @@ interface Pending {
   cancellable: boolean;
   timeoutMs: number;
   settle: (result: MeshTaskResult | undefined, error?: unknown) => void;
-  started?: number;
   /** Stopped while running (replaced, its unit removed, or the client disposed): it resolves undefined. */
   cut?: boolean;
 }
@@ -60,8 +59,6 @@ function triangles(sources: Map<string, TriangleMesh>): number {
   return total;
 }
 
-/** A running build is only cut short (worker restarted, caches lost) once it has run this long. */
-const RESTART_AFTER_MS = 800;
 /** Slack over the engine's ceiling so the worker is never killed before the engine stops itself (and answers). */
 const WORKER_MARGIN_MS = 2 * 60_000;
 /** A support build is one `generate` call: the engine's ceiling plus the margin. */
@@ -87,8 +84,8 @@ export interface SupportMeshClientOptions {
 /**
  * Support meshes in a background worker (WorkerTask), one job at a time. `build` resolves with the
  * mesh, or with `undefined` when a newer build of the same unit and mode replaced it; a replaced
- * build that is already running stops at once when it has run for a while (the worker is
- * restarted). `exportFiles` builds full-resolution supports and the STL files. `forget` frees a
+ * build that is already running finishes undelivered, so the worker keeps its caches (see `build`).
+ * `exportFiles` builds full-resolution supports and the STL files. `forget` frees a
  * deleted unit's model and caches in the worker.
  */
 export class SupportMeshClient {
@@ -114,14 +111,20 @@ export class SupportMeshClient {
 
   /**
    * Builds `job` for the unit. A newer build of the same unit and mode replaces a queued one at
-   * once (it resolves undefined); a running one is cut short only after RESTART_AFTER_MS, since
-   * restarting the worker throws away its caches.
+   * once (it resolves undefined); a running one is NOT cut: it finishes, is never delivered, and the
+   * newer one runs next on the same worker.
+   *
+   * WHY NOT CUT (2026-12-03). Cutting restarts the worker, and a restarted worker is cold: it has lost
+   * the model and the routes and crossing answers the engine keeps between builds of one model
+   * (`generate/kept.rs`). A cold build is never shorter than what is left of the one it cut, so a cut
+   * never wins, and it turns the next build from about 1 s into a full one. Three adds a second apart
+   * took 15 s with the old 800 ms cut and the engine caches; the cut was right only while every build
+   * was cold anyway. `forget` and `cancel` still cut: they stop work nobody wants.
    */
   build(unitId: string, job: SupportJob, label: JobLabel): Promise<GeneratedSupportMesh | undefined> {
     const key = `${unitId}|${job.mode}`;
     const queued = this.queue.findIndex((pending) => pending.key === key);
     if (queued >= 0) this.queue.splice(queued, 1)[0]!.settle(undefined);
-    if (this.running?.key === key && performance.now() - this.running.started! >= RESTART_AFTER_MS) this.cutShort();
     const revision = this.nextRevision++;
     this.latest.set(key, revision);
     return new Promise<MeshTaskResult | undefined>((resolve, reject) => {
@@ -243,7 +246,6 @@ export class SupportMeshClient {
     if (this.running || this.queue.length === 0) return;
     const pending = this.queue.shift()!;
     this.running = pending;
-    pending.started ??= performance.now();
     // Our own controller (fed by the caller's signal), so a per-job export can be stopped too.
     const controller = new AbortController();
     this.runningAbort = controller;

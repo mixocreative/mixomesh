@@ -71,6 +71,8 @@ export interface ProfileSupports {
 
 /** One profile file as the host reads it (thresholds are the geometry's; the host only checks the keys). */
 export interface AlignerProfileData {
+  /** Which schema the file was written for; always `PROFILE_SCHEMA` once parsed. */
+  schema: number;
   id: string;
   name: Record<Lang, string>;
   description: Record<Lang, string>;
@@ -88,7 +90,18 @@ export interface AlignerProfileData {
 }
 
 const LANGS: readonly Lang[] = ['en', 'ja', 'zh-Hant'];
-const TOP_KEYS = ['id', 'name', 'description', 'opening', 'card', 'fixture', 'thresholds', 'pose', 'defaults', 'supports', 'stability'];
+/**
+ * The profile schema this build reads, and the only one it accepts - the SAME number as the engine's
+ * `PROFILE_SCHEMA` beside its `parse`, per category.
+ *
+ * It is checked here as well as in Rust on purpose. A host that accepted a file the engine refuses
+ * would be a split brain: the picker would list a type the run then rejects, and the operator would
+ * be told "something went wrong" by whichever half noticed second. Both halves read one schema and
+ * say which.
+ */
+export const PROFILE_SCHEMA = 1;
+
+const TOP_KEYS = ['schema', 'id', 'name', 'description', 'opening', 'card', 'fixture', 'thresholds', 'pose', 'defaults', 'supports', 'stability'];
 const THRESHOLD_KEYS = ['axialVarianceMax', 'terminalAreaRatioMin', 'terminalBandFraction', 'confidenceMin', 'sharpAngleDeg',
   'loopMinPerimeterMm', 'loopBandFraction', 'loopBandMinMm', 'loopRadiusRatioMin', 'loopExtentMin', 'ridgeFirstMinMm',
   'ridgeSecondMinMm', 'ridgeExtentMin', 'connectorAngleDeg', 'openingResolutionLow', 'openingResolutionHigh',
@@ -133,13 +146,14 @@ function texts(value: unknown, where: string): Record<Lang, string> {
 /** One profile file, strictly: every key the Rust struct has, nothing else. */
 export function parseAlignerProfile(value: unknown, where = 'aligner profile'): AlignerProfileData {
   const record = object(value, TOP_KEYS, where);
-  const { id, opening, card, fixture } = record;
+  const { schema, id, opening, card, fixture } = record;
+  if (schema !== PROFILE_SCHEMA) throw new TypeError(`${where}.schema is ${String(schema)} - this build reads ${PROFILE_SCHEMA}`);
   if (typeof id !== 'string' || id === '') throw new TypeError(`${where}.id must be text`);
   if (opening !== 'yes' && opening !== 'no' && opening !== 'either') throw new TypeError(`${where}.opening must be yes, no or either`);
   if (!Array.isArray(card) || card.some((path) => typeof path !== 'string')) throw new TypeError(`${where}.card must be SVG path data`);
   if (typeof fixture !== 'string') throw new TypeError(`${where}.fixture must be a path`);
   return {
-    id, opening, card: [...card] as string[], fixture,
+    schema: PROFILE_SCHEMA, id, opening, card: [...card] as string[], fixture,
     name: texts(record.name, `${where}.name`), description: texts(record.description, `${where}.description`),
     thresholds: numbers(record.thresholds, THRESHOLD_KEYS, `${where}.thresholds`),
     pose: numbers(record.pose, POSE_KEYS, `${where}.pose`),
@@ -163,9 +177,29 @@ const PROFILES: readonly AlignerProfileData[] = profilesFrom(PROFILE_FILES);
 /** Profile #1, the one older saved projects (without a profile) were made with. */
 export const DEFAULT_PROFILE_ID = 'reference-aligner';
 
-/** The data of one profile; throws for an id no file defines. */
+/*
+ * Aligner profiles registered at run time (`registerProfile.ts`), beside the built-in files - the
+ * lookups below see both, so a registered aligner is never "unknown". The card lookups (`profileById`,
+ * `profilesWithoutOpening`) read both too, through `alignerCards()`, since the app lists saved types
+ * (mixoDental docs/TYPE-PIPELINE.md section 8a); `ALIGNER_PROFILES` is the built-in list only.
+ */
+const REGISTERED: AlignerProfileData[] = [];
+
+/** Add or replace a registered profile. Call only after the engine accepted the same text. */
+export function keepRegisteredAlignerProfile(profile: AlignerProfileData): void {
+  const at = REGISTERED.findIndex((p) => p.id === profile.id);
+  if (at >= 0) REGISTERED[at] = profile;
+  else REGISTERED.push(profile);
+}
+
+/** Built-in profiles, then registered ones. */
+export function allAlignerProfiles(): readonly AlignerProfileData[] {
+  return [...PROFILES, ...REGISTERED];
+}
+
+/** The data of one profile, built-in or registered; throws for an id neither defines. */
 export function profileData(id: string): AlignerProfileData {
-  const found = PROFILES.find((profile) => profile.id === id);
+  const found = allAlignerProfiles().find((profile) => profile.id === id);
   if (!found) throw new TypeError(`unknown aligner profile '${id}'`);
   return found;
 }
@@ -178,8 +212,20 @@ export const ALIGNER_PROFILES: readonly AlignerProfile[] = [...PROFILES]
   .sort((a, b) => Number(b.id === DEFAULT_PROFILE_ID) - Number(a.id === DEFAULT_PROFILE_ID))
   .map(({ id, name, description, opening, card, fixture }) => ({ id, name, description, opening, card, fixture }));
 
-/** The card of `id`, or undefined for an unknown or absent id. */
-export const profileById = (id: string | undefined): AlignerProfile | undefined => ALIGNER_PROFILES.find((profile) => profile.id === id);
+/**
+ * Every card, built-in AND registered, the default first - what the lookups below read. A registered aligner (a saved
+ * type the app loaded, mixoDental docs/TYPE-PIPELINE.md section 8a) must have a card: built-in only, its name and its
+ * orientation choices were undefined in the app while the engine knew the profile. `ALIGNER_PROFILES` stays the
+ * built-in list for callers that want only the shipped cards.
+ */
+export function alignerCards(): readonly AlignerProfile[] {
+  return [...allAlignerProfiles()]
+    .sort((a, b) => Number(b.id === DEFAULT_PROFILE_ID) - Number(a.id === DEFAULT_PROFILE_ID))
+    .map(({ id, name, description, opening, card, fixture }) => ({ id, name, description, opening, card, fixture }));
+}
 
-/** Profiles a mesh without a central opening could be: the ones that do not insist on one. */
-export const profilesWithoutOpening = (): readonly AlignerProfile[] => ALIGNER_PROFILES.filter((profile) => profile.opening !== 'yes');
+/** The card of `id` (built-in or registered), or undefined for an unknown or absent id. */
+export const profileById = (id: string | undefined): AlignerProfile | undefined => alignerCards().find((profile) => profile.id === id);
+
+/** Profiles a mesh without a central opening could be: the ones (built-in or registered) that do not insist on one. */
+export const profilesWithoutOpening = (): readonly AlignerProfile[] => alignerCards().filter((profile) => profile.opening !== 'yes');

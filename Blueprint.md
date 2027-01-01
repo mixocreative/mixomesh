@@ -6857,6 +6857,33 @@ snap, multi-connector arrays, and textured cut preservation are deferred.
 
 ---
 
+## §Supports — Support Mode rules (2026-12-31)
+
+*Code map: `src/supports/README.md`. The engine is mixo-geocore, vendored as built (engine 77).*
+
+- **Removing without the Remove tool:** a right-click removes a support with any tool, and Ctrl (Cmd) + click
+  removes with the Add tool. On the model both erase the nearest support within Click reach. geo core dropped
+  these shortcuts for every app, so they live in `src/supports/live/clickAction.ts`.
+- **Edit opens on Add**, and leaving the zones returns to the tool that was in hand
+  (`src/panels/supports/sessionStore.ts`, `enterEdit`). Use it instead of sending `enterEdit` to the session,
+  which opens on Select.
+- **Inside-out models:** `partsToEngine` turns the engine's copy of a closed, inside-out model the right way
+  round (`src/supports/frame.ts`, `faceOutward`). The scene and the exports keep the model as it is. An open
+  mesh is left alone. Supports saved on such a model by an older version show as out of date once.
+- **Fallbacks shown to the user:** `tree`, `brace` (all switched off), `brace-pruned`, `tree-pruned` (only the
+  crossing ones changed). Each has a `supportPanel.fallback.*` text in every language. Auto tree on with no
+  tree built (no room above the plate) says so in a toast, `supportLive.noTrees`.
+- **Lift height 0** stands the model on the plate. The app passes only `liftHeight: 0`; the engine finds the model on
+  the plate, leaves out what the plate holds, and makes the raft one sheet with a hole 1 mm round the model. The
+  engine's verdict stays Clear whatever it finds there, so the panel must show `built.onPlate`
+  (`src/supports/live/onPlate.ts`): base too small, resin that may stay trapped, spots too low, and low slopes no
+  support reaches (orange on the model, Show looks from below). The engine reports positions in the support frame.
+- **The plate holds the whole model** (`plate-holds`): an empty build with nothing dropped is right, so the panel says
+  no supports are needed and the export neither warns nor adds a support part. An empty build for any other reason
+  stays `nothing-built` and the export names it.
+- **Supports belong to a live object.** The layers hide with an object that is deleted (Undo shows both again), and a
+  new or loaded project clears them (`clearAppSupportLayers`).
+
 ## §Placement — precision assembly verbs (kitbash)
 
 *Full design + rationale: `docs/adr/0003-placement-precision.md`. This is the contract.*

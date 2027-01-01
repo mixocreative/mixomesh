@@ -2,11 +2,12 @@
 /** The aligner profile files the engine embeds, by path (`./profiles/<id>.json`). */
 export const PROFILE_FILES: Readonly<Record<string, unknown>> = {
   './profiles/reference-aligner.json': {
+    "schema": 1,
     "id": "reference-aligner",
     "name": {
-      "en": "Reference aligner",
-      "zh-Hant": "標準牙套",
-      "ja": "標準アライナー"
+      "en": "Generic aligner",
+      "zh-Hant": "通用牙套",
+      "ja": "汎用アライナー"
     },
     "description": {
       "en": "U-shaped aligner with a central opening, supported along its lower rim.",
@@ -85,7 +86,7 @@ export const PROFILE_FILES: Readonly<Record<string, unknown>> = {
       "pillarDiameterMm": 1.4,
       "tipDiameterMm": 0.45,
       "liftHeightMm": 3.5,
-      "tree": false,
+      "tree": true,
       "brace": true,
       "raft": true
     },

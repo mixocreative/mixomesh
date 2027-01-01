@@ -20,8 +20,11 @@ import { partsOf, type FileParts } from './dentureParts';
 
 export { orientationOnly };
 
-/** `dental_policy` area kinds: 0 older saved policy, 1 painted from scratch, 2 two-contour. */
-const areaKind = (policy: DentalPolicy) => (policy.kind === 'two-contour' ? 2 : isManualArea(policy) ? 1 : 0);
+/**
+ * `dental_policy` area kinds: 0 older saved policy, 1 painted from scratch, 2 two-contour, 3 two-contour cut along a
+ * drawn rim - checked by cutting it again, never by detecting, which would never reproduce it (engine 72).
+ */
+const areaKind = (policy: DentalPolicy) => (policy.kind === 'two-contour' ? (policy.origin === 'drawn-rim' ? 3 : 2) : isManualArea(policy) ? 1 : 0);
 
 /**
  * The unit's dental policy made in Rust from its saved data, expressed in `frame`. `manual` are the
@@ -60,8 +63,13 @@ function pointsOf(flat: Float64Array, unique: boolean): SupportPoint[] {
 
 const EMPTY: PlacementResult = { points: [], regions: [], contactPositions: new Float32Array(), contactNormals: new Float32Array() };
 
-/** A dental placement with the file's parts (engine 56): the aligner policy's part list and per-face part ids; absent for a legacy area. */
-export type DentalPlacementResult = PlacementResult & { parts?: FileParts };
+/**
+ * A dental placement with the file's parts (engine 56): the aligner policy's part list and per-face part ids; absent for a legacy area.
+ * `areaUnmatched`: the saved two-contour area did not reproduce on this file (`reproduced()` false), which is WHY the
+ * placement is empty. Without it every consumer sees only "0 points" and cannot tell a stale saved area (an older
+ * engine's detection, an edited file) from an area that simply has no safe tip - mixoDental's UX-SWEEP-2026-12-08 H2.
+ */
+export type DentalPlacementResult = PlacementResult & { parts?: FileParts; areaUnmatched?: true };
 
 /**
  * Automatic contacts of a dental policy, in the frame of the turned model. Two-contour placement is
@@ -74,16 +82,17 @@ export type DentalPlacementResult = PlacementResult & { parts?: FileParts };
 export function filterDentalPlacement(job: DentalPlacementJob, placement: PlacementResult): DentalPlacementResult {
   const { mesh, orientation, dental: policy } = job;
   if (policy.kind !== 'two-contour') return legacyDentalPlacement({ ...job, dental: policy }, placement);
-  const { candidates, suggestions, parts } = withDentalMesh(mesh, (session, model) => {
+  const { candidates, suggestions, parts, unmatched } = withDentalMesh(mesh, (session, model) => {
     const handle = makeDentalPolicy(session, model, policy, orientationOnly(orientation), job.manual);
     try {
       const parts = partsOf(handle);
-      return handle.reproduced() ? { candidates: handle.candidate_points(), suggestions: handle.suggested_points(), parts } : { candidates: new Float64Array(), suggestions: new Float64Array(), parts };
+      return handle.reproduced() ? { candidates: handle.candidate_points(), suggestions: handle.suggested_points(), parts, unmatched: false }
+        : { candidates: new Float64Array(), suggestions: new Float64Array(), parts, unmatched: true };
     } finally {
       handle.free();
     }
   });
-  if (candidates.length === 0) return { ...EMPTY, regions: placement.regions, parts };
+  if (candidates.length === 0) return { ...EMPTY, regions: placement.regions, parts, ...(unmatched ? { areaUnmatched: true as const } : {}) };
   const points = pointsOf(candidates, true);
   return { points, regions: placement.regions,
     contactPositions: new Float32Array(points.flatMap((point) => point.position)),

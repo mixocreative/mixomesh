@@ -10,6 +10,7 @@ import type { GenerateRules } from '../supports/generateRules';
 import type { DentalPolicy } from '../dental/dentalPolicy';
 import type { CheckSettings } from './analysis/supportCheck';
 import type { PlacementSettings, SupportPoint, TriangleMesh } from './analysis/types';
+import type { SupportTrees } from './supports/mesh';
 import type { LiveSupportSettings, ShapeOverride } from './supports/settings';
 import type { ZoneStamp } from './supports/zones';
 import type { Vector } from './vec3';
@@ -47,6 +48,8 @@ export interface SupportJob {
   /** Label text embossed on the raft (the unit's own text or its automatic letter). */
   labelText: string;
   mode: 'preview' | 'export';
+  /** The trees of the build this one follows, to keep (engine 74); absent: every tree is chosen afresh. */
+  trees?: SupportTrees;
   /** Dental (host/dental): the accepted policy also constrains secondary model landings during mesh construction. */
   dental?: DentalPolicy;
   /** Generic jobs: safety-repair trials the build may spend (brace pruning...). Absent or 0: report only. */

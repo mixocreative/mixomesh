@@ -8,12 +8,15 @@ export const CLICK_TOLERANCE = 4;
  * first. `contact`: the support triangle hit belongs to a contact's support (braces, raft and
  * labels do not; on the tips view only tips are drawn and picked). `travel` is how far the pointer
  * moved between press and release, in px.
+ *
+ * NO MODIFIER AND NO RIGHT BUTTON CHANGES WHAT A TOOL DOES (mixodental round 42, Fable + Codex, 2026-12-03). A right-click
+ * or a Ctrl+click used to remove a support in every tool, a second, buttonless way to destroy work beside the Remove
+ * tool. The Remove tool is now the one way, and Undo the way back. Ctrl is not read at all; Shift only adds to the
+ * OBJECT selection outside the modes.
  */
 export interface PickInput {
   hit: 'model' | 'support';
   button: 'left' | 'right';
-  /** Ctrl or Cmd (meta) held. */
-  ctrl: boolean;
   shift: boolean;
   travel: number;
   mode: EditMode;
@@ -48,28 +51,32 @@ export type PickAction =
 
 /** Decides what one click means (pure); the host runs the returned action. */
 export function pickAction(input: PickInput): PickAction {
-  const { hit, button, ctrl, mode, tool, active } = input;
+  const { hit, mode, tool, active } = input;
   if (input.travel > CLICK_TOLERANCE) return { type: 'pass' };
-  const right = button === 'right';
+  const right = input.button === 'right';
   // Select supports → Click picks supports; Drag over owns the left button.
   const clickSelecting = tool === 'select' && input.selectStyle === 'click';
+  const removing = tool === 'add' && input.addAction === 'remove';
   if (hit === 'support') {
     // Supports take clicks only on the object being edited, never while painting zones.
     if (mode !== 'edit' || !active) return { type: 'pass' };
-    const toggle = !right && clickSelecting;
-    // A plain left click in Add (or any left click in Drag over) passes through to the model behind; Remove takes it.
-    if (!right && !toggle && (tool === 'select' || !(ctrl || input.addAction === 'remove'))) return { type: 'pass' };
+    // Taken, and nothing happens: a right-click removes nothing (see PickInput).
+    if (right) return { type: 'none' };
+    // Braces, raft and labels belong to no contact: the model behind gets the click.
     if (!input.contact) return { type: 'pass' };
-    return { type: toggle ? 'toggle' : 'removeContact' };
+    if (clickSelecting) return { type: 'toggle' };
+    if (removing) return { type: 'removeContact' };
+    // Add and Drag over: the click passes through to the model behind.
+    return { type: 'pass' };
   }
   if (mode === 'off') return right ? { type: 'none' } : { type: 'select', additive: input.shift };
   // Painting zones: the zone brush owns the active model; clicks never select, add or remove.
   if (mode === 'zones') return { type: 'none' };
   if (!active) return { type: 'select', additive: false };
-  if (right) return { type: 'erase' };
+  if (right) return { type: 'none' };
   // Selecting never adds: Click says to click a support; Drag over owns the left button.
   if (tool === 'select') return { type: clickSelecting ? 'miss' : 'none' };
-  return { type: ctrl || input.addAction === 'remove' ? 'erase' : 'add' };
+  return { type: removing ? 'erase' : 'add' };
 }
 
 /** A click that hit no object: what to click in a mode; outside them a left click clears the object selection. */

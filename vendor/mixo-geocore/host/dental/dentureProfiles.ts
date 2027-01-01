@@ -18,8 +18,10 @@ export interface DentureUpright {
   flatnessMax: number;
 }
 
-/** The print-angle search (Rust `denture::profile::Pose`): tilts 0..range from upright, leaning teeth side up. */
+/** The print-angle search (Rust `denture::profile::Pose`): tilts start..range from upright, leaning teeth side up. */
 export interface DenturePose {
+  /** Where the search starts; optional in the file, 0 (upright) when absent - the owner's fallback default. */
+  tiltStartDeg: number;
   tiltRangeDeg: number;
   tiltStepDeg: number;
   tiltMarginDeg: number;
@@ -45,6 +47,22 @@ export interface DenturePlacement {
   dentalRimPitchMm?: number;
   /** Tip spacing (mm) over the hole band; absent inherits `downPitchMm`. */
   holePitchMm?: number;
+  /**
+   * Tip spacing (mm) over the dental rim strip's AREA (off the rim line, which keeps `dentalRimPitchMm`). Absent: the rim
+   * spacing, as before. 0: none of its own - the strip's faces are left to the area pass like any supported area. The
+   * engine refuses anything else below 0.2 mm when a type registers (`profile.rs` `check_placement`).
+   */
+  rimStripPitchMm?: number;
+  /**
+   * The rim strip as a belt: its width on the inner side (the fitting surface) and the outer side (the visible
+   * outside), mm. Neither set: the symmetric `rimBandMm` strip, as before; one set: the other side keeps `rimBandMm`;
+   * 0: no strip on that side. The engine refuses a side above 20 mm or both 0 (`profile.rs` `check_placement`).
+   */
+  rimBandInnerMm?: number;
+  rimBandOuterMm?: number;
+  /** The low rim strip as a belt, the same way around `lowRimBandMm`. */
+  lowRimBandInnerMm?: number;
+  lowRimBandOuterMm?: number;
   /** Overhang faces within this distance (mm along the surface) of the dental rim are support-allowed outside the oral cavity area. */
   rimBandMm: number;
   /** A lowest point outside the allowed area still gets a tip outside the no-support zone or within this distance (mm along the surface) of the dental rim. */
@@ -77,6 +95,8 @@ export interface DentureSupports {
 
 /** One denture profile file as the host reads it. */
 export interface DentureProfileData {
+  /** Which schema the file was written for; always `PROFILE_SCHEMA` once parsed. */
+  schema: number;
   id: string;
   name: Record<Lang, string>;
   description: Record<Lang, string>;
@@ -91,10 +111,24 @@ export interface DentureProfileData {
 }
 
 const LANGS: readonly Lang[] = ['en', 'ja', 'zh-Hant'];
-const TOP_KEYS = ['id', 'name', 'description', 'card', 'upright', 'pose', 'placement', 'supports', 'stability', 'engine'];
+/**
+ * The profile schema this build reads, and the only one it accepts - the SAME number as the engine's
+ * `PROFILE_SCHEMA` beside its `parse`, per category.
+ *
+ * It is checked here as well as in Rust on purpose. A host that accepted a file the engine refuses
+ * would be a split brain: the picker would list a type the run then rejects, and the operator would
+ * be told "something went wrong" by whichever half noticed second. Both halves read one schema and
+ * say which.
+ */
+export const PROFILE_SCHEMA = 1;
+
+const TOP_KEYS = ['schema', 'id', 'name', 'description', 'card', 'upright', 'pose', 'placement', 'supports', 'stability', 'engine'];
 const UPRIGHT_KEYS: readonly (keyof DentureUpright)[] = ['endBandFraction', 'legsGapMinRatio', 'teethBandFraction', 'teethOffsetMinMm', 'flatnessMax'];
-const POSE_KEYS: readonly (keyof DenturePose)[] = ['tiltRangeDeg', 'tiltStepDeg', 'tiltMarginDeg', 'overhangAngleDeg', 'overhangTieFraction'];
-const PLACEMENT_OPTIONAL = ['dentalRimPitchMm', 'holePitchMm'] as const;
+const POSE_KEYS: readonly Exclude<keyof DenturePose, 'tiltStartDeg'>[] = ['tiltRangeDeg', 'tiltStepDeg', 'tiltMarginDeg', 'overhangAngleDeg', 'overhangTieFraction'];
+// `tiltStartDeg` is optional and NOT in POSE_KEYS (which are required): absent means 0, upright - the
+// owner's fallback default (2026-11-20). A value in the file always wins over the default.
+const withStart = (pose: Record<string, number>): DenturePose => ({ ...pose, tiltStartDeg: typeof pose.tiltStartDeg === 'number' ? pose.tiltStartDeg : 0 }) as DenturePose;
+const PLACEMENT_OPTIONAL = ['dentalRimPitchMm', 'holePitchMm', 'rimStripPitchMm', 'rimBandInnerMm', 'rimBandOuterMm', 'lowRimBandInnerMm', 'lowRimBandOuterMm'] as const;
 const PLACEMENT_KEYS: readonly (keyof DenturePlacement)[] = ['tipPitchMm', 'barPitchMultiplier', 'lightPitchMultiplier', 'bottomBandMm', 'barThicknessMaxMm',
   'minimumProminenceMm', 'tipMinFromUpBarDeg', 'hardEdgeDeg', 'middleEdgeNearMm', 'middleEdgeMinLengthMm', 'downEdgeMaxDeg', 'downBandMm', 'downPitchMm', 'rimBandMm', 'lowRimBandMm'];
 const SUPPORT_NUMBERS = ['tipBallMm', 'frustumBaseMm', 'frustumHeightMm', 'pillarDiameterMm', 'liftHeightMm', 'biteDepthMm', 'upperDiameterMm', 'minClearanceMm', 'neckMaxShiftMm'] as const;
@@ -132,16 +166,17 @@ function supports(value: unknown, where: string): DentureSupports {
 /** One denture profile file, strictly: every key the Rust struct has, nothing else. */
 export function parseDentureProfile(value: unknown, where = 'denture profile'): DentureProfileData {
   const record = object(value, TOP_KEYS, where);
-  const { id, card } = record;
+  const { schema, id, card } = record;
+  if (schema !== PROFILE_SCHEMA) throw new TypeError(`${where}.schema is ${String(schema)} - this build reads ${PROFILE_SCHEMA}`);
   if (typeof id !== 'string' || id === '') throw new TypeError(`${where}.id must be text`);
   if (!Array.isArray(card) || card.some((path) => typeof path !== 'string')) throw new TypeError(`${where}.card must be SVG path data`);
   const engine = object(record.engine, ['repairBudget'], `${where}.engine`);
   if (typeof engine.repairBudget !== 'number' || !Number.isInteger(engine.repairBudget) || engine.repairBudget < 0) throw new TypeError(`${where}.engine.repairBudget must be a whole number`);
   return {
-    id, card: [...card] as string[],
+    schema: PROFILE_SCHEMA, id, card: [...card] as string[],
     name: texts(record.name, `${where}.name`), description: texts(record.description, `${where}.description`),
     upright: numbers(record.upright, UPRIGHT_KEYS, `${where}.upright`),
-    pose: numbers(record.pose, POSE_KEYS, `${where}.pose`),
+    pose: withStart(numbers(record.pose, POSE_KEYS, `${where}.pose`, ['tiltStartDeg'])),
     placement: numbers(record.placement, PLACEMENT_KEYS, `${where}.placement`, PLACEMENT_OPTIONAL) as DenturePlacement,
     supports: supports(record.supports, `${where}.supports`),
     stability: numbers(record.stability, STABILITY_KEYS, `${where}.stability`),
@@ -164,9 +199,29 @@ export const DENTURE_PROFILES: readonly DentureProfileData[] = dentureProfilesFr
 /** Profile #1 of the family: the reference partial denture. */
 export const DEFAULT_DENTURE_PROFILE_ID = 'reference-denture';
 
-/** The data of one denture profile; throws for an id no file defines. */
+/*
+ * Profiles registered at run time (`registerProfile.ts`), beside the built-in files. Kept HERE, in the
+ * same module as the built-ins, so every lookup below sees both: a registered denture id that one
+ * lookup missed would fall back to the aligner flow (mixoDental `src/denture/jobKind.ts`), which is the
+ * trap docs/TYPE-PIPELINE.md names. Only `registerProfile.ts` adds to it, after the engine accepted.
+ */
+const REGISTERED: DentureProfileData[] = [];
+
+/** Add or replace a registered profile. Call only after the engine accepted the same text. */
+export function keepRegisteredDentureProfile(profile: DentureProfileData): void {
+  const at = REGISTERED.findIndex((p) => p.id === profile.id);
+  if (at >= 0) REGISTERED[at] = profile;
+  else REGISTERED.push(profile);
+}
+
+/** Built-in profiles first, then registered ones. */
+export function allDentureProfiles(): readonly DentureProfileData[] {
+  return [...DENTURE_PROFILES, ...REGISTERED];
+}
+
+/** The data of one denture profile, built-in or registered; throws for an id neither defines. */
 export function dentureProfileData(id: string): DentureProfileData {
-  const found = DENTURE_PROFILES.find((profile) => profile.id === id);
+  const found = allDentureProfiles().find((profile) => profile.id === id);
   if (!found) throw new TypeError(`unknown denture profile '${id}'`);
   return found;
 }

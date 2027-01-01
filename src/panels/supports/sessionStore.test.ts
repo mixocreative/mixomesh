@@ -4,7 +4,7 @@ import '../../supports/testEnv';
 import { describe, expect, it } from 'vitest';
 import '../../core/HistoryManager.js';   // load order of the legacy core (as SupportMode.test)
 import { createSupportMode, type SupportModeDeps } from '../../supports/SupportMode';
-import { bindSupportSession, createSessionStore, TOOL_KEYS } from './sessionStore';
+import { bindSupportSession, chooseZoneKind, createSessionStore, enterEdit, TOOL_KEYS } from './sessionStore';
 
 function harness(deleteSelection?: () => void) {
   const handlers = new Map<string, () => void>();
@@ -61,6 +61,19 @@ describe('bindSupportSession', () => {
     expect(h.store.get()).toMatchObject({ mode: 'edit', tool: 'add' });
     h.mode.exit();
     for (const key of Object.values(TOOL_KEYS)) expect(h.handlers.has(`${key}::supports`)).toBe(false);
+  });
+
+  it('coming back from the zones keeps the tool that was in hand', () => {
+    const h = harness();
+    h.mode.enter();
+    for (const tool of ['add', 'select'] as const) {
+      h.store.send({ type: 'setTool', tool });
+      chooseZoneKind(h.store, 'paint');
+      expect(h.store.get().mode).toBe('zones');
+      h.store.send({ type: 'exit' });
+      enterEdit(h.store);
+      expect(h.store.get()).toMatchObject({ mode: 'edit', tool });
+    }
   });
 
   it('Delete runs the delete-selection hook in the mode context only', () => {

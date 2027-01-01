@@ -90,7 +90,7 @@ function stl(b64) {
   return { facets: n, min: lo, max: hi, size: hi.map((h, i) => h - lo[i]) };
 }
 
-const app = await bootSupportApp({ prefix: 'mixomesh-supexport-' });
+const app = await bootSupportApp({ prefix: 'mixomesh-supexport-', swiftshader: process.argv.includes('--swiftshader') });
 const { run, w } = app;
 
 await run(`(async () => {

@@ -84,6 +84,13 @@ export interface DentureReview {
   noSupportSteepDeg: number;
   /** Step 2, per face: 1 when a ray from the back origin reaches it first (ALLOWED; overrides no-support; tips stand only here), else 0. */
   allowedMask: Uint8Array;
+  /** The allowed area as the oral cavity ray alone saw it, before the hole band widened it: what `rimRespectsNoSupport` reads. */
+  allowedCavityMask: Uint8Array;
+  /**
+   * Every zone-graph node the run evaluated, by id, with its value per face (plan D2, the workbench's per-node
+   * preview): a set of faces 0 / 1; a Mark 0 Undefined, 1 Support, 2 No-support.
+   */
+  zoneNodes: { id: string; values: Uint8Array }[];
   /** Every hard edge. */
   hardEdges: Segment[];
   /** The hard edges that face down in the oriented pose (before the print tilt): the support candidates. */
@@ -129,7 +136,7 @@ export interface DentureReview {
   faceParts: Uint32Array;
   /** Rim plane (least squares through the rim loop points, normal to the top), absent without a rim. */
   rimPlane?: { point: Vector; normal: Vector };
-  /** Symmetry plane: the upright plane that splits the U left/right (normal = the left-right axis). */
+  /** Symmetry plane: splits the U left/right (normal = the left-right axis). */
   symmetryPlane: { point: Vector; normal: Vector };
   /** The oriented pose's plate normal in the mesh frame; down is its reverse. */
   up: Vector;
@@ -137,6 +144,10 @@ export interface DentureReview {
   tips: { position: Vector; normal: Vector; stream: TipStream; face: number }[];
   /** The rim (low points joined over the mesh edges, engine 20): one or more ordered polylines; `edges` are the mesh edge ids (segment k joins point k and k + 1, a closed line's last segment closes it). Absent without a rim. */
   rimLoops?: { lines: { points: Vector[]; edges: number[]; closed: boolean }[]; lengthMm: number; allTheWayRound: boolean; largestGapDeg: number };
+  /** Engine 71: `drawn` when the drawn rim in force replaced the detected one (its `largestGapDeg` is then 0). */
+  rimSource: 'detected' | 'drawn';
+  /** Engine 71: why a drawn rim in force was not used (the detected rim was); absent otherwise. */
+  drawnRimProblem?: string;
   /** Hole outlines (hit points around each hole seen along the teeth axis, canonical pose) with the hole area and the count of faces next to it. */
   holeOutlines: { points: Vector[]; areaMm2: number; faceCount: number }[];
   /** Per face: 1 within 5 mm along the surface of a hole (support-allowed). */
@@ -223,7 +234,10 @@ export function decodeDentureReview(result: DentureReviewResultLike): DentureRev
     const holeSizes = result.hole_sizes();
     const holeInfo = result.hole_info();
     const decision = result.up_decision();
+    const drawnRimProblem = result.drawn_rim_problem();
     return {
+      rimSource: result.rim_source() === 2 ? 'drawn' : 'detected',
+      ...(drawnRimProblem ? { drawnRimProblem } : {}),
       rimLoops: rimSizes.length === 0 ? undefined : (() => {
         let at = 0;
         let edgeAt = 0;
@@ -272,6 +286,13 @@ export function decodeDentureReview(result: DentureReviewResultLike): DentureRev
       noSupportSteepMask: result.no_support_steep_mask(),
       noSupportSteepDeg: result.no_support_steep_deg(),
       allowedMask: result.allowed_mask(),
+      allowedCavityMask: result.allowed_cavity_mask(),
+      zoneNodes: (() => {
+        const ids = JSON.parse(result.zone_node_ids()) as string[];
+        const values = result.zone_node_values();
+        const faces = ids.length === 0 ? 0 : values.length / ids.length;
+        return ids.map((id, k) => ({ id, values: values.subarray(k * faces, (k + 1) * faces) }));
+      })(),
       hardEdges: segments(result.hard_edges()),
       downEdges: segments(result.down_edges()),
       downChains: (() => {

@@ -78,6 +78,10 @@ export interface GenerateRules {
   mergePasses?: number;
   /** Lower merge nodes tried (each jointGapMm lower) when the highest node the lean allows is taken by a joint. */
   mergeDeeperNodes?: number;
+  /** Aligner trees (the Tree choice on): pillar diameter factor of a branch that carries only its own tip (default 0.75). */
+  treeTwigFactor?: number;
+  /** Aligner trees (the Tree choice on): diameter factor of the braces between trunks, which carry no tip (default 0.75). */
+  treeBraceFactor?: number;
   /** Trunk support (engine 29, replacing the long trunk legs): a trunk gets a helper pillar beside it only when it stands higher than this above the foot top (mm) AND carries more tips than trunkSupportOverTips. */
   trunkSupportOverMm?: number;
   /** Trunk support: a trunk gets a helper only when it carries more tips than this (its own included, default 3) and stands higher than trunkSupportOverMm. */
@@ -180,6 +184,12 @@ export interface GenerateRules {
   partDebrisMm?: number;
   /** Plate auto-arrange (engine 53; default 6 mm): the least free distance between the footprints of two cases on one build plate (each build's space-map raft outline: the model's shadow joined with the foot discs, grown by the raft expand). One value for every case; the plate size comes from the printer profile. */
   plateGapMm?: number;
+  /** A generic model that stands on the plate itself, lift 0 (engine 77, default true): no tip on its touching area, feet and raft keep clear of it, the raft is one sheet with a hole around it (`raftGrid` is not used). False builds it like a lifted model. Never for aligners or dentures. */
+  onPlate?: boolean;
+  /** Model on the plate (engine 77, default 1 mm): the gap the feet and the raft keep from it. A foot narrows to keep it; where a foot at least 1 mm in radius does not fit, none stands. */
+  onPlateGapMm?: number;
+  /** Model on the plate (engine 77, default true): a tip with no way to the plate stands on the model below it. False leaves it out. */
+  onPlateLanding?: boolean;
   /** Denture self-supporting overhangs (default false): an overhang region (faces joined by edges) that is small, gentle and short gets no open-area grid tips, like a slicer's min-area / min-angle / max-reach rules. Island, lowest-point, rim, dental rim band and hole-band tips are kept. */
   overhangSelfSupport?: boolean;
   /** Self-supporting overhangs: a region with this much projected area (mm2) or more keeps its tips (default 4). */
@@ -311,17 +321,39 @@ export const RULE_NAMES: readonly string[] = [
   'partDebrisMm',
   'plateGapMm',
   'dentalRimOverhangAngleDeg',
+  'treeTwigFactor', 'treeBraceFactor',
+  'onPlate', 'onPlateGapMm', 'onPlateLanding',
 ];
 
-/** `rules` as the engine reads it: one entry per `RULE_NAMES` name; NaN keeps the engine's default, booleans become 1 or 0. */
+/** Name to slot, built once. `packRules` needs this direction to be able to refuse a name nobody reads. */
+const RULE_INDEX = new Map(RULE_NAMES.map((name, k) => [name, k]));
+
+/**
+ * `rules` as the engine reads it: one entry per `RULE_NAMES` name; NaN keeps the engine's default,
+ * booleans become 1 or 0.
+ *
+ * WHY IT THROWS on a name the engine does not know. This loop used to walk `RULE_NAMES` and read the
+ * caller's object, which meant a key the engine had renamed - or simply mistyped - was never looked
+ * at: no error, no warning, and a run that looked successful while the rule it was handed did
+ * nothing. That is the worst outcome this channel has available, and it is not hypothetical - the
+ * engine 56 to 57 rename is why `profileSelect.ts` still carries `LEGACY_RULE_NAMES`. Typed callers
+ * cannot reach this; the ones that can are those building rules from STRINGS - a CLI flag, an env
+ * switch, a stored profile - which is exactly where a dropped rule is least visible and where a
+ * stored type will arrive once a type's values are the app's to supply.
+ */
 export function packRules(rules?: GenerateRules): Float64Array {
   const values = new Float64Array(RULE_NAMES.length).fill(NaN);
   if (!rules) return values;
   const given = rules as Record<string, number | boolean | undefined>;
-  RULE_NAMES.forEach((name, k) => {
-    const v = given[name];
-    if (v !== undefined) values[k] = typeof v === 'boolean' ? (v ? 1 : 0) : v;
-  });
+  const unknown = Object.keys(given).filter((name) => !RULE_INDEX.has(name));
+  if (unknown.length > 0) {
+    throw new Error(`packRules: ${unknown.join(', ')} ${unknown.length === 1 ? 'is not a rule' : 'are not rules'} this engine reads (${RULE_NAMES.length} names in RULE_NAMES)`);
+  }
+  for (const [name, value] of Object.entries(given)) {
+    const k = RULE_INDEX.get(name);
+    if (k === undefined || value === undefined) continue;
+    values[k] = typeof value === 'boolean' ? (value ? 1 : 0) : value;
+  }
   return values;
 }
 

@@ -207,4 +207,29 @@ describe('SupportLayers', () => {
     expect(layer.mesh.position.z).toBeCloseTo(-0.01, 9);
     layers.dispose();
   });
+
+  it('a deleted object takes its supports and marks out of the view, and Undo brings them back', () => {
+    const s = scene();
+    let lead: Vec3 | undefined = [0, 0, 0];
+    const layers = new SupportLayers(s, { babylon: B, leadPosition: () => lead, session: () => undefined });
+    const onPlate = { touching: [], tooLow: [], touchMm2: 1, shadowMm2: 1, poorBase: false, sealedMm2: 0, unreached: new Float32Array([0, 0, 0, 4, 0, 0, 0, 0, 4]) };
+    const anchor = { center: [0, 0, 0] as Vec3, lead: [0, 0, 0] as Vec3 };
+    const layer = layers.setSupports('o1', { ...builtMesh(), onPlate }, anchor);
+    const marks = layers.unreachedMesh('o1');
+    expect(marks.getTotalIndices()).toBe(3);
+    expect(isSupportLayerMesh(marks)).toBe(true);
+    lead = undefined;
+    s.render();
+    expect([layer.mesh.isVisible, marks.isVisible]).toEqual([false, false]);
+    lead = [0, 0.01, 0];
+    s.render();
+    expect([layer.mesh.isVisible, marks.isVisible]).toEqual([true, true]);
+    expect(marks.position.y).toBeCloseTo(0.01, 9);
+    layers.setSupports('o1', builtMesh(), anchor);   // lifted again: nothing left to mark
+    expect(layers.unreachedMesh('o1')).toBeUndefined();
+    expect(marks.isDisposed()).toBe(true);
+    layers.clear();
+    expect(layers.supportLayer('o1')).toBeUndefined();
+    layers.dispose();
+  });
 });

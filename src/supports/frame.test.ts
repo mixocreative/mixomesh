@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { signedVolume } from '../core/print/PrintSpace.js';
 import {
-  ENGINE_MM_PER_BU, indicesAcross, meshFromEngine, normalFromEngine, normalToEngine, partsToEngine,
+  ENGINE_MM_PER_BU, faceOutward, indicesAcross, meshFromEngine, normalFromEngine, normalToEngine, partsToEngine,
   pointFromEngine, pointToEngine, positionsFromEngine, positionsToEngine, weldByPosition,
 } from './frame';
 
@@ -60,6 +60,33 @@ describe('frame: Babylon world <-> engine', () => {
       const back = partsToEngine([{ positions: part.positions, indices: part.indices, clockwise }]);
       expect(signedVolume(back.mesh.positions, back.mesh.indices)).toBeCloseTo(1, 6);
     }
+  });
+});
+
+describe('frame: an inside-out model is turned the right way round for the engine', () => {
+  const insideOut = () => { const cube = engineCube(); return { positions: cube.positions, indices: indicesAcross(cube.indices, true) }; };
+
+  it('an inside-out closed part reaches the engine facing outward, face order kept', () => {
+    const { positions, indices } = meshFromEngine(insideOut(), false);
+    const { mesh, sourceFace } = partsToEngine([{ positions, indices, clockwise: false }]);
+    expect(signedVolume(mesh.positions, mesh.indices)).toBeCloseTo(1, 6);
+    expect(Array.from(sourceFace)).toEqual(Array.from({ length: 12 }, (_, k) => k));
+  });
+  it('a model that already faces outward is untouched', () => {
+    const cube = engineCube();
+    const before = Array.from(cube.indices);
+    expect(faceOutward(cube)).toBe(false);
+    expect(Array.from(cube.indices)).toEqual(before);
+  });
+  it('an open mesh is untouched: it has no inside to tell by', () => {
+    const { positions, indices } = insideOut();
+    const open = { positions, indices: indices.slice(0, 30) }; // one side missing
+    const before = Array.from(open.indices);
+    expect(faceOutward(open)).toBe(false);
+    expect(Array.from(open.indices)).toEqual(before);
+  });
+  it('an empty mesh is untouched', () => {
+    expect(faceOutward({ positions: new Float32Array(), indices: new Uint32Array() })).toBe(false);
   });
 });
 

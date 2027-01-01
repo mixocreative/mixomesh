@@ -1,6 +1,6 @@
 /**
  * Support Edit Mode (Blender `mixo.support_place`): click the model to add a contact;
- * right-click or Ctrl+click a support, or the model near one, to remove it.
+ * the Remove tool clicks a support, or the model near one, to remove it.
  * `zones` paints no-support zones on the active object's surface instead.
  * An app adds its own modes: augment `ExtraEditModes` and register them (modes.ts).
  */
@@ -14,7 +14,7 @@ export interface ExtraEditModes {}
 export type EditTool = 'add' | 'select' | keyof ExtraEditTools;
 /** Extension point: app tools by id (`interface ExtraEditTools { paint: true }`). */
 export interface ExtraEditTools {}
-/** Add supports: a click adds a support, or (Remove) removes the one it hits: the touch path of the right-click. */
+/** Add supports: a click adds a support, or (Remove) removes the one it hits. */
 export type AddAction = 'add' | 'remove';
 /** Select supports: Click picks one support at a time; Drag over (the brush) paints a selection. */
 export type SelectStyle = 'click' | 'brush';

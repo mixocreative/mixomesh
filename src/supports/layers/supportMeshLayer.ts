@@ -185,9 +185,14 @@ export class SupportMeshLayer {
     return [...this.removing];
   }
 
+  /** Every Babylon mesh of the layer (full, and tips only once made). */
+  meshes(): any[] {
+    return this.tips ? [this.mesh, this.tips] : [this.mesh];
+  }
+
   /** Babylon translation of the lead since the anchor (per frame). */
   follow(offset: Readonly<Vec3>): void {
-    for (const mesh of this.tips ? [this.mesh, this.tips] : [this.mesh]) {
+    for (const mesh of this.meshes()) {
       const p = mesh.position;
       if (p.x !== offset[0] || p.y !== offset[1] || p.z !== offset[2]) p.set(offset[0], offset[1], offset[2]);
     }

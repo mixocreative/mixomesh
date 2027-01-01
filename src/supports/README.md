@@ -13,7 +13,7 @@ written anywhere else is the bug class this folder is shaped to prevent.
 
 | File | Job |
 |---|---|
-| `frame.ts` | the coordinate contract: `ENGINE_MM_PER_BU`, `WELD_CELL_MM`, `pointToEngine` and its inverses. Its test pins a unit cube counter-clockwise-outward in the engine's convention, which is what makes a sign error fail loudly instead of quietly |
+| `frame.ts` | the coordinate contract: `ENGINE_MM_PER_BU`, `WELD_CELL_MM`, `pointToEngine` and its inverses. Its test pins a unit cube counter-clockwise-outward in the engine's convention, which is what makes a sign error fail loudly instead of quietly. `faceOutward` turns a closed inside-out model round, because the engine drops every support on one |
 | `BabylonViewportPort.ts` | screen ↔ world for the support tools, tested against a `NullEngine` scene so the round trip has a test with no browser |
 
 ## The job path
@@ -45,9 +45,14 @@ it to the scene.
 | `store.ts` | `readSupports` / `writeSupports` and who owns them |
 | `persist.test.ts` | saved and reopened supports. MX-03's rule: a dropped support is **dropped AND reported**, carrying the object's name |
 
+## Gestures
+
+`live/supportInteraction.ts` turns pointer events into edits; `live/clickAction.ts` decides what a click means,
+including this app's own right-click and Ctrl+click to remove.
+
 ## Viewport layers
 
-`layers/` draws supports in the 3D viewport: `index.ts` (one root per scene), `supportMeshLayer.ts` (one mesh per object, grouped by part kind), `materials.ts` (shared per-kind materials), `pointerLayers.ts` (ghost tip, remove ring, brush ring), `zoneOverlay.ts` (no-support zones), `supportLayerTag.js` (the one predicate that hides these meshes from the rest of the app, D20) and `layers.test.ts`.
+`layers/` draws supports in the 3D viewport: `index.ts` (one root per scene), `supportMeshLayer.ts` (one mesh per object, grouped by part kind), `materials.ts` (shared per-kind materials), `pointerLayers.ts` (ghost tip, remove ring, brush ring), `zoneOverlay.ts` (no-support zones), `unreachedOverlay.ts` (low slopes no support reaches at lift 0), `supportLayerTag.js` (the one predicate that hides these meshes from the rest of the app, D20) and `layers.test.ts`.
 
 ## Geometry helpers
 
@@ -55,6 +60,7 @@ it to the scene.
 |---|---|
 | `crossObject.ts` | bounds and overlap between *different* objects. **This is the caller that legitimately declares its parts** — see the warning below |
 | `noiseShells.ts` | which shells are noise, by volume (`NOISE_MM3`) |
+| `live/onPlate.ts` | lift 0: the warnings of a model standing on the plate, and when the plate alone holds it |
 | `label.ts` | the printed label: `sanitizeLabel`, `labelFromName`, length cap |
 | `spike.ts` | the single-support spike path |
 | `features.test.ts` | tree, brace with pruning, raft and label through the real job path |

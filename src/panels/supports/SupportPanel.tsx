@@ -270,6 +270,7 @@ export function SupportPanel({ objectId }: { objectId: string | undefined }) {
         <NumberField label={tt('supportPanel.liftHeight')} unit="mm" step={0.5} min={settingLimits.liftHeight.min}
           max={settingLimits.liftHeight.max} value={settings.liftHeight} disabled={disabled}
           onCommit={(v) => edit('liftHeight', v)} />
+        {settings.liftHeight === 0 && <p className="mx-hint" data-lift-zero>{tt('supportPanel.liftZero')}</p>}
         <div className="field-row">
           <label>{tt('supportPanel.previewMode')}</label>
           <Segmented<string> label={tt('supportPanel.previewMode')} value={settings.previewMode} disabled={disabled}

@@ -41,6 +41,12 @@ export interface SupportContact {
 }
 
 /**
+ * A structure the repair changed because it crossed the model: `tree` / `brace`, all of them switched off;
+ * `brace-pruned` / `tree-pruned` (engine 76), only the ones that crossed were left out or became plain pillars.
+ */
+export type StructureFallback = 'tree' | 'brace' | 'brace-pruned' | 'tree-pruned';
+
+/**
  * What a built component is. Order is the Rust part code (`supports/parts/tags`), decoded by
  * index in `supports/supportBuildWasm.decodeComponents`; keep both in step.
  */
@@ -153,6 +159,42 @@ export interface UnresolvedPoint {
   neededMm: number;
 }
 
+/** A support the build was asked for and left out, and why (`generate/repair.rs`, `LeftOut::describe`). */
+export interface LeftOut { id: string; position: [number, number, number]; reason: string }
+
+/**
+ * Which pillar joined which in a build (engine 74): the contacts it had, and per join the contact that gave up its pillar,
+ * the one it joined and the height in the build frame. Saved with the supports after an edit and handed to the next build
+ * (`SupportJob.trees`), so that only the supports the edit touched move.
+ */
+export interface SupportTrees {
+  ids: string[];
+  joins: { from: string; into: string; y: number }[];
+}
+
+/**
+ * A generic model that stands on the plate itself, lift 0 (engine 77, `supports::on_plate`): feet and raft keep `onPlateGapMm`
+ * clear of it, and these are the things worth telling the user.
+ */
+export interface OnPlate {
+  /** Tips on the touching area or within 2 mm beside and over it: the plate and the base hold them, so none was built. Neither dropped nor left out. */
+  touching: string[];
+  /** Tips too close to the plate for a support to fit; also in `dropped` and `leftOut`, not in `unresolved`. */
+  tooLow: string[];
+  /** Model area lying on the plate, and the model's shadow on it, mm2. */
+  touchMm2: number;
+  shadowMm2: number;
+  /** The touching area is too small to hold the model: lift it, or cut its base flat. */
+  poorBase: boolean;
+  /** Plate area enclosed by the model that MAY trap resin (no straight way out was found), mm2; 0 for none. */
+  sealedMm2: number;
+  /**
+   * Low overhangs nothing holds, 9 values (three corners, same frame as `positions`) a triangle; empty for none. A shallow slope that
+   * starts at the plate has no room for a support: mark it on the model and advise to lift or tilt it.
+   */
+  unreached: Float32Array;
+}
+
 export interface GeneratedSupportMesh extends TriangleMesh {
   /** Every part kind present, in first-seen order. */
   parts: SupportPart[];
@@ -162,7 +204,7 @@ export interface GeneratedSupportMesh extends TriangleMesh {
   /** Subset of dropped contacts rejected specifically by a no-support zone. */
   droppedByZones?: string[];
   /** Contacts the build could not support, where each tip stands (plate frame, mm) and why: `build-omission`, `leave-out:pillar`, `leave-out:neck`, `all-manual`, ... (`generate`). */
-  leftOut?: { id: string; position: [number, number, number]; reason: string }[];
+  leftOut?: LeftOut[];
   /** Denture builds: tips the last-resort tier placed (`lastResortPlaced` is the length): tier 1 relaxed the outline lean limit, tier 2 also stepped the pillar clearance down; `clearanceMm` is what each was judged and verified at. Absent on other builds. */
   lastResort?: { id: string; tier: 1 | 2; clearanceMm: number }[];
   /** Rule contactFit (engine 45): the built contact ends by fit state (fitted: measured and within tolerance; seat: an edge or ridge under the contact, analytic end; unconverged: analytic end); all zero with the rule off. */
@@ -173,6 +215,12 @@ export interface GeneratedSupportMesh extends TriangleMesh {
   unresolved?: UnresolvedPoint[];
   /** The case's footprint on the plate (engine 53): the space-map raft outline (model shadow joined with the foot discs, grown by the raft expand), closed loops in plan (x, z) mm relative to the unit's plate position at build time. What plate auto-arrange packs (`editing/arrange.ts arrangeOnPlate`). */
   footprint?: Array<Array<[number, number]>>;
+  /** Resin the print takes, mm3 (engine 73): the supports with their raft, and the model. Overlapping tubes count once. */
+  resinMm3?: { supports: number; model: number };
+  /** The trees of this build, for the next one to keep; absent when the build merges no pillars. */
+  trees?: SupportTrees;
+  /** Set when the model stands on the plate itself (engine 77). */
+  onPlate?: OnPlate;
   /** Exact body-clearance verdict of the final mesh (`generate`); absent on a mesh not built by it. */
   verdict?: SupportVerdict;
   /** Revision of the request this mesh answers (`generate` echoes it); the host drops any other. */
@@ -183,9 +231,10 @@ export interface GeneratedSupportMesh extends TriangleMesh {
   dentalRimCoverage?: DentalRimCoverage;
   /**
    * Generic jobs: the structure fallbacks the repair applied (`brace-pruned`: only crossing brace
-   * segments were left out); absent when none. Dental jobs report theirs in `dentalStructureFallback`.
+   * segments were left out; `tree-pruned`: only the Auto Trees that crossed became plain pillars); absent
+   * when none. Dental jobs report theirs in `dentalStructureFallback`.
    */
-  fallbacks?: Array<'tree' | 'brace' | 'brace-pruned'>;
+  fallbacks?: StructureFallback[];
   /** Dental jobs: requested dental structures omitted because their built geometry crossed the model. */
-  dentalStructureFallback?: Array<'tree' | 'brace' | 'brace-pruned'>;
+  dentalStructureFallback?: StructureFallback[];
 }

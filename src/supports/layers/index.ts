@@ -19,6 +19,7 @@ import type { Vec3 } from '../frame';
 import { BabylonViewportPort, SessionPickMeshes, anchorOffset, babylonToSupport, type PickSession, type SupportAnchor } from '../BabylonViewportPort';
 import { PointerLayers, type Hover } from './pointerLayers';
 import { SupportMeshLayer, type PreviewMode } from './supportMeshLayer';
+import { UnreachedOverlay } from './unreachedOverlay';
 import { ZoneOverlayLayer } from './zoneOverlay';
 import { supportMaterials } from './materials';
 import { registerSupportLayerRoot, tagSupportLayer } from './supportLayerTag.js';
@@ -45,6 +46,8 @@ export class SupportLayers {
   private readonly B: any;
   private readonly supports = new Map<string, SupportMeshLayer>();
   private readonly zones = new Map<string, ZoneOverlayLayer>();
+  /** Low slopes no support reaches, per object standing on the plate (lift 0). */
+  private readonly unreached = new Map<string, UnreachedOverlay>();
   private readonly pointer: PointerLayers;
   private readonly observer: any;
   private previewMode: PreviewMode = 'FULL';
@@ -90,11 +93,29 @@ export class SupportLayers {
     layer.set(built, anchor);
     this.supportVersion.set(objectId, (this.supportVersion.get(objectId) ?? 0) + 1);
     this.picks.release(`supports:${objectId}`);
+    this.setUnreached(objectId, built.onPlate?.unreached, anchor);
     layer.follow(anchorOffset(anchor, this.options.leadPosition(objectId)));
     return layer;
   }
 
+  private setUnreached(objectId: string, triangles: Float32Array | undefined, anchor?: SupportAnchor): void {
+    this.unreached.get(objectId)?.dispose();
+    this.unreached.delete(objectId);
+    if (triangles?.length && anchor) this.unreached.set(objectId, new UnreachedOverlay(this.B, this.scene, this.root, objectId, triangles, anchor));
+  }
+
+  unreachedMesh(objectId: string): any {
+    return this.unreached.get(objectId)?.mesh;
+  }
+
+  /** Take away every object's supports and zones (another project is opened). */
+  clear(): void {
+    for (const id of [...this.supports.keys()]) this.removeSupports(id);
+    for (const id of [...this.zones.keys()]) this.removeZones(id);
+  }
+
   removeSupports(objectId: string): void {
+    this.setUnreached(objectId, undefined);
     this.supports.get(objectId)?.dispose();
     this.supports.delete(objectId);
     this.picks.release(`supports:${objectId}`);
@@ -222,8 +243,18 @@ export class SupportLayers {
   }
 
   private beforeRender(): void {
-    for (const [id, layer] of this.supports) if (layer.anchor) layer.follow(anchorOffset(layer.anchor, this.options.leadPosition(id)));
-    for (const [id, layer] of this.zones) if (layer.anchor) layer.follow(anchorOffset(layer.anchor, this.options.leadPosition(id)));
+    // A deleted object takes its supports out of the view; Undo brings both back.
+    const place = (id: string, layer: { anchor: SupportAnchor | undefined; follow(offset: Vec3): void }, meshes: any[]) => {
+      const lead = this.options.leadPosition(id);
+      for (const mesh of meshes) if (mesh.isVisible !== !!lead) mesh.isVisible = !!lead;
+      if (layer.anchor && lead) layer.follow(anchorOffset(layer.anchor, lead));
+    };
+    for (const [id, layer] of this.supports) {
+      place(id, layer, layer.meshes());
+      const marks = this.unreached.get(id);
+      if (marks) place(id, { anchor: layer.anchor, follow: (offset) => marks.follow(offset) }, [marks.mesh]);
+    }
+    for (const [id, layer] of this.zones) place(id, layer, [layer.mesh]);
     this.pointer.update(this.port, this.scene.activeCamera);
   }
 
@@ -231,14 +262,18 @@ export class SupportLayers {
     this.detachPointer?.();
     this.scene.onBeforeRenderObservable.remove(this.observer);
     this.picks.clear();
-    for (const id of [...this.supports.keys()]) this.removeSupports(id);
-    for (const id of [...this.zones.keys()]) this.removeZones(id);
+    this.clear();
     this.pointer.dispose();
     this.root.dispose();
   }
 }
 
 let instance: SupportLayers | undefined;
+
+/** Clear the app's support layers, if any were made. */
+export function clearAppSupportLayers(): void {
+  instance?.clear();
+}
 
 /** The app's support layers on the SceneManager scene (made on first use). */
 export async function appSupportLayers(): Promise<SupportLayers> {

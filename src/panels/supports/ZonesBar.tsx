@@ -8,7 +8,7 @@ import { Toggle } from '../../kit/index.ts';
 import { useT } from '../../react/index.ts';
 import { KeyCaps } from '../../kit/index.ts';
 import { SurfaceBrushBar } from './SurfaceBrushBar';
-import { TOOL_KEYS, chooseZoneKind, supportSession, useSession } from './sessionStore';
+import { TOOL_KEYS, chooseZoneKind, enterEdit, supportSession, useSession } from './sessionStore';
 import { useSupportUi } from './supportUi';
 
 export function ZonesBar() {
@@ -19,7 +19,7 @@ export function ZonesBar() {
   return (
     <section className="sp-bar" aria-label={tt('supportPanel.zones.title')}>
       <Toggle pressed={on} className="sp-mode" title={tt('supportPanel.zones.hint')}
-        onChange={(next) => (next ? chooseZoneKind(supportSession, session.zoneKind) : (supportSession.send({ type: 'exit' }), supportSession.send({ type: 'enterEdit' })))}>
+        onChange={(next) => (next ? chooseZoneKind(supportSession, session.zoneKind) : (supportSession.send({ type: 'exit' }), enterEdit(supportSession)))}>
         {tt('supportPanel.zones.title')}
       </Toggle>
       {on && (

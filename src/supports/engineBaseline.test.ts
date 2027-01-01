@@ -46,6 +46,16 @@ import './testEnv';
  * **So the build is sensitive to sub-micron geometry, and that is worth knowing on its own.** It is
  * not a defect to chase here: the fix is the one already in the live path, to hand the engine a
  * snapped mesh, which is now also what this file hands it.
+ *
+ * ── RE-TAKEN 2026-12-31 at engine 76, again two changes ────────────────────────────────────────
+ *
+ * 1. **The tilted plate was built inside out** (signed volume -3200 mm3). The engine then took every
+ *    support for one inside the solid and dropped all 65: no supports, verdict `clear`. The quads are
+ *    now wound outward, and on the same engine 68 the plate keeps 43 of 45. In the app `partsToEngine`
+ *    turns such a model round (`frame.ts`, `faceOutward`).
+ * 2. **The engine (68 -> 76)** moved one fixture, `cube-overhang` at MIDDLE and HEAVY: dropped 2 -> 0,
+ *    and without repair `blocked` -> `clear` (engine 75 gives supports more room around the model).
+ *    Every other row is the same on both engines.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -86,15 +96,15 @@ function lifted(mesh: TriangleMesh, lift: number): TriangleMesh {
  * A flat 40 x 40 mm plate tilted `deg` from horizontal, floating 10 mm above the bed.
  *
  * Here because NEITHER other fixture can see the overhang angle: both are axis-aligned and have no
- * face between 45 and 50 degrees, so `scatterAngle` moves nothing on them. Measured 2026-11-12 at
- * engine 65, contacts per angle:
+ * face between 45 and 50 degrees, so `scatterAngle` moves nothing on them. Measured 2026-12-31 at
+ * engine 76, contacts per angle:
  *
- *   slope 44 deg -> 45:172  50:196
- *   slope 46 deg -> 45:64   50:194
- *   slope 47 deg -> 45:66   50:187
+ *   slope 44 deg -> 45:145  50:177
+ *   slope 46 deg -> 45:46   50:173
+ *   slope 47 deg -> 45:45   50:169
  *
  * So a face sloped 46-47 degrees loses its FIELD tips entirely at the engine's 45 default, keeping
- * only the ~63 rim and island points every slope gets. That is the whole cost of taking 45 rather
+ * only the ~45 rim and island points every slope gets. That is the whole cost of taking 45 rather
  * than pinning 50, and it is the industry 45-degree self-support convention: 50 was more
  * conservative than convention, not more correct. An operator who sees sag on such a face raises
  * one control per object. Captured so that a re-vendor which moves this BAND is noticed, because
@@ -110,7 +120,7 @@ function tiltedPlate(deg: number): TriangleMesh {
   for (const z of [-half, half]) for (const y of [0, thick]) for (const x of [-half, half]) raw.push([x, y, z]);
   const pts = raw.map(([x, y, z]) => [x * c - y * sn, x * sn + y * c + 10, z] as [number, number, number]);
   const quads: [number, number, number, number][] = [
-    [0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3],
+    [0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5],
   ];
   return {
     positions: new Float32Array(pts.flat()),

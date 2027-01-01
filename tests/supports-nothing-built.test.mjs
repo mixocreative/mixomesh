@@ -57,3 +57,11 @@ test('a unit with no built supports is not a warning — it was never promised a
   await Pipeline.addSupportClones(ctx, [], async () => null);
   assert.deepEqual(ctx.repairSkipped, []);
 });
+
+test('lift 0: a model the plate alone holds needs no supports, so its empty build is not a warning', async () => {
+  const ctx = ctxWith(unitWithSupports());
+  const out = [];
+  await Pipeline.addSupportClones(ctx, out, async () => ({ positions: new Float32Array(0), indices: new Uint32Array(0), origin: [0, 0, 0], contactIds: [] }));
+  assert.equal(out.length, 0);
+  assert.deepEqual(ctx.repairSkipped, []);
+});

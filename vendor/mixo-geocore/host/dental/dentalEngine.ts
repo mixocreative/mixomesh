@@ -136,6 +136,10 @@ export interface DentureReviewResultLike {
   no_support_steep_mask(): Uint8Array;
   no_support_steep_deg(): number;
   allowed_mask(): Uint8Array;
+  /** The allowed area as the oral cavity ray alone saw it, before the hole band widened it (what `rimRespectsNoSupport` reads). */
+  allowed_cavity_mask(): Uint8Array;
+  zone_node_ids(): string;
+  zone_node_values(): Uint8Array;
   hard_edges(): Float64Array;
   down_edges(): Float64Array;
   chain_points(): Float64Array;
@@ -172,6 +176,10 @@ export interface DentureReviewResultLike {
   rim_closed(): Uint8Array;
   rim_edges(): Uint32Array;
   rim_info(): Float64Array;
+  /** Engine 71: where the rim came from, 0 detected / 2 drawn (`set_denture_drawn_rim`). */
+  rim_source(): number;
+  /** Engine 71: why the drawn rim in force could not be used (the detected rim was), else "". */
+  drawn_rim_problem(): string;
   hole_outlines(): Float64Array;
   hole_sizes(): Uint32Array;
   hole_info(): Float64Array;
@@ -234,6 +242,9 @@ export interface DentalSession {
   propose_dental_region(model: number, tuning: Float64Array, profile: string): DentalRegionResultLike;
   retune_dental_region(model: number, allowed: Uint8Array, outer: Uint32Array, opening: Uint32Array,
     tuning: Float64Array, phaseFraction: number, profile: string): DentalRegionResultLike;
+  /** A region cut by drawn loops (`regionFromLoops` in `dentalRegion.ts` packs the arguments). */
+  dental_region_from_loops(model: number, outer: Float32Array, holeCounts: Uint32Array, holes: Float32Array,
+    prefer: Uint32Array, tuning: Float64Array, profile: string): DentalRegionResultLike;
   /** `kind` 0 older saved policy, 1 painted from scratch, 2 two-contour (see the Rust doc). */
   dental_policy(model: number, profile: string, kind: number, tuning: Float64Array, stamps: Float64Array,
     savedAllowed: Uint8Array, savedContact: Uint8Array, savedOuter: Uint32Array, savedOpening: Uint32Array,
@@ -270,6 +281,10 @@ export interface DentalSession {
   denture_review(model: number, profile: string, tilt_deg: number): DentureReviewResultLike | undefined;
   /** `denture_review` with the support-rule overrides (engine 28). */
   denture_review_ruled(model: number, profile: string, tilt_deg: number, rules: Float64Array): DentureReviewResultLike | undefined;
+  /** Engine 71: every node of the Orient graph in force, as JSON text (`orientGraph.ts` `orientNodes`). */
+  denture_orient_nodes(model: number, profile: string): string;
+  /** Every zone-graph node of the graph in force, with its value per face (`zoneGraph.ts` `zoneNodesOf`, plan D3). */
+  denture_zone_nodes(model: number, profile: string, steep_deg: number): { ids(): string; values(): Uint8Array; free(): void };
   /** Support-area comparison of two xyz point lists (mesh frame) within `radiusMm`. */
   denture_compare_areas(model: number, owner: Float64Array, generated: Float64Array, radiusMm: number): DentureAreaResultLike;
 }
@@ -282,6 +297,33 @@ export interface DentalEngine {
     braced: boolean, rules: Float64Array) => DentureLiveTiltLike;
   /** Ids of the embedded denture profiles (production ABI; the aligner ids are a test-abi call). */
   denture_profile_ids(): string[];
+  /**
+   * Set the zone graph the next denture analyses evaluate (engine 69), or "" for today's default.
+   * Validated when set: throws `ZONE_GRAPH_INVALID` with `detail` naming the node, and the previous
+   * graph stays in force. Returns the digest now in force ("default" when cleared). Use `setZoneGraph`.
+   */
+  set_zone_graph(json: string): string;
+  /** The digest of the zone graph in force, or "default" (engine 69). */
+  zone_graph_digest(): string;
+  /**
+   * Set the drawn denture rim the next analyses use instead of the detected one (engine 71): mesh-frame `x y z`
+   * points in drawn order; empty clears. Throws `DRAWN_RIM_INVALID` with `detail`. Use `setDentureDrawnRim`.
+   */
+  set_denture_drawn_rim(points: Float64Array, closed: boolean): string;
+  /** Engine 71: set the Orient graph (JSON) the next denture orientations evaluate, "" for today's. Throws `ORIENT_GRAPH_INVALID` with `detail`. Use `setOrientGraph`. */
+  set_orient_graph(json: string): string;
+  /** Engine 71: the digest of the Orient graph in force, or "default". */
+  orient_graph_digest(): string;
+  /** Engine 71: turn this case's front / teeth side round; set before every denture job (`setDentureCaseFlip`). */
+  set_denture_case_flip(front: boolean, teeth: boolean): string;
+  /**
+   * Register a whole denture profile from its JSON text (engine 70) and return its id. Throws
+   * `PROFILE_INVALID` with `detail` naming the problem. Use `registerDentureProfile`, which keeps the
+   * host's profile list in step.
+   */
+  register_denture_profile(text: string): string;
+  /** The same for an aligner profile (engine 70). Use `registerAlignerProfile`. */
+  register_aligner_profile(text: string): string;
   dental_allowed_vertices(positions: Float32Array, indices: Uint32Array, normals: Float32Array, rim: Float64Array, visibilityMask: Uint8Array,
     manualArea: boolean, stamps: Float64Array, profile: string): Uint8Array;
 }

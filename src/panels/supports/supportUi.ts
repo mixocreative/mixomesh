@@ -9,6 +9,8 @@
  */
 import { useSyncExternalStore } from 'react';
 import type { SupportProblem } from '@mixo-geocore/host/core/analysis/supportCheck';
+import type { OnPlateInfo } from '../../supports/live/onPlate';
+import type { StructureFallback } from '@mixo-geocore/host/core/supports/mesh';
 
 /** A support check finding of one object, as the list shows it. */
 export type PanelProblem = SupportProblem & { unitId: string; inZone: boolean };
@@ -30,9 +32,10 @@ export interface VerdictInfo {
    * "not a print-stability claim" - so on a build with no supports it is vacuously true, and the
    * sentence beside it, "Supports clear the model", then claims something about supports that do
    * not exist. Measured on a 47-degree tilted plate: 66 placed, all 66 dropped, 0 triangles,
-   * verdict clear.
+   * verdict clear. `plate-holds` is the empty build that is right: at lift 0 the plate holds every
+   * contact, so no support is needed.
    */
-  status: 'clear' | 'blocked' | 'inconclusive' | 'nothing-built';
+  status: 'clear' | 'blocked' | 'inconclusive' | 'nothing-built' | 'plate-holds';
   /** Automatic supports the build left out. */
   dropped: number;
   /**
@@ -55,8 +58,10 @@ export interface VerdictInfo {
   noiseShells?: number;
   /** Islands no support carries to the plate. */
   islands: number;
-  /** Structure fallbacks the repair applied (plan P5.2): `brace-pruned` = only the braces that cross the model were left out. */
-  fallbacks?: readonly ('tree' | 'brace' | 'brace-pruned')[];
+  /** Structure fallbacks the repair applied (plan P5.2): `brace-pruned` = only the braces that cross the model were left out, `tree-pruned` = only the trees that cross it became pillars. */
+  fallbacks?: readonly StructureFallback[];
+  /** Warnings of a model that stands on the plate itself (lift 0). */
+  onPlate?: OnPlateInfo;
 }
 
 export interface SupportUiState {
